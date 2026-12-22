@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
             s / 1073741824.0);
     }
 
-    void refresh() {
+    void refresh2() {
         String q = search.getText().toString().toLowerCase();
         shown.clear();
         for (String it : items)
