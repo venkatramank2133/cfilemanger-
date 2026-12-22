@@ -205,8 +205,105 @@ public class MainActivity extends Activity {
             }
         });
     }
+    Bitmap thumbFor(File f, String name) {
+        String n = name.toLowerCase();
+        try {
+            if (isImage(n)) {
+                BitmapFactory.Options o =
+                    new BitmapFactory.Options();
+                o.inJustDecodeBounds = true;
+                BitmapFactory.decodeFile(f.getPath(), o);
+                int s = 1;
+                while (o.outWidth / s > 160
+                        || o.outHeight / s > 160) s *= 2;
+                o.inJustDecodeBounds = false;
+                o.inSampleSize = s;
+                return BitmapFactory.decodeFile(f.getPath(), o);
+            }
+            if (n.endsWith(".apk")) {
+                android.content.pm.PackageInfo pi =
+                    getPackageManager().getPackageArchiveInfo(
+                        f.getPath(), 0);
+                if (pi != null) {
+                    pi.applicationInfo.sourceDir = f.getPath();
+                    pi.applicationInfo.publicSourceDir = f.getPath();
+                    android.graphics.drawable.Drawable dr =
+                        pi.applicationInfo.loadIcon(
+                            getPackageManager());
+                    Bitmap bmp = Bitmap.createBitmap(120, 120,
+                        Bitmap.Config.ARGB_8888);
+                    android.graphics.Canvas cv =
+                        new android.graphics.Canvas(bmp);
+                    dr.setBounds(0, 0, 120, 120);
+                    dr.draw(cv);
+                    return bmp;
+                }
+            }
+        } catch (Exception e) {}
+        return null;
+    }
+
+    void refresh2() {
+        String q = search.getText().toString().toLowerCase();
+        shown.clear();
+        for (String it : items)
+            if (it.toLowerCase().contains(q)) shown.add(it);
+
+        list.setAdapter(new ArrayAdapter<String>(this,
+                android.R.layout.simple_list_item_1, shown) {
+            @Override
+            public View getView(int pos, View cv, ViewGroup parent) {
+                String item = shown.get(pos);
+                String name = item.substring(3);
+                File f = new File(current, name);
+
+                LinearLayout row = new LinearLayout(
+                    MainActivity.this);
+                row.setPadding(24, 18, 24, 18);
+
+                ImageView iv = new ImageView(MainActivity.this);
+                int sz = (int) (56 * getResources()
+                    .getDisplayMetrics().density);
+                iv.setLayoutParams(new LinearLayout.LayoutParams(
+                    sz, sz));
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                Bitmap bmp = thumbFor(f, name);
+                if (bmp != null) iv.setImageBitmap(bmp);
+                else {
+                    TextView em = new TextView(MainActivity.this);
+                    em.setText(iconFor(item));
+                    em.setTextSize(34);
+                    em.setGravity(android.view.Gravity.CENTER);
+                    em.setLayoutParams(
+                        new LinearLayout.LayoutParams(sz, sz));
+                    row.addView(em);
+                }
+                if (bmp != null) row.addView(iv);
+
+                LinearLayout col = new LinearLayout(
+                    MainActivity.this);
+                col.setOrientation(LinearLayout.VERTICAL);
+                col.setPadding(28, 0, 0, 0);
+                TextView t1 = new TextView(MainActivity.this);
+                t1.setText(name);
+                t1.setTextSize(17);
+                t1.setTextColor(0xFF000000);
+                TextView t2 = new TextView(MainActivity.this);
+                String date = new SimpleDateFormat(
+                    "MMM dd, yyyy", Locale.US)
+                    .format(new Date(f.lastModified()));
+                t2.setText(sizeText(f) + "   •   " + date);
+                t2.setTextSize(13);
+                col.addView(t1);
+                col.addView(t2);
+                row.addView(col);
+                return row;
+            }
+        });
+    }
 
     void show() {
+        
         title.setText("📁 CFileManager\n" + current);
         items.clear();
         for (String line : listFiles(current).split("\n"))
