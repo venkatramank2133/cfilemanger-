@@ -98,6 +98,10 @@ public class MainActivity extends Activity {
         vidBtn.setOnClickListener(v -> startActivity(
             new Intent(this, Videos.class)));
         top.addView(vidBtn);
+                Button usbBtn = new Button(this);
+        usbBtn.setText("💾");
+        usbBtn.setOnClickListener(v -> showStorages());
+        top.addView(usbBtn);
         root.addView(top);
 
         search.addTextChangedListener(new TextWatcher() {
@@ -307,6 +311,67 @@ public class MainActivity extends Activity {
         });
     }
 
+        void showStorages() {
+        ArrayList<String> labels = new ArrayList<>();
+        ArrayList<String> paths = new ArrayList<>();
+
+        labels.add("📱 Internal storage");
+        paths.add("/storage/emulated/0");
+
+        try {
+            java.io.File[] dirs = getExternalFilesDirs(null);
+            for (java.io.File d : dirs) {
+                if (d == null) continue;
+                String p = d.getAbsolutePath();
+                int idx = p.indexOf("/Android");
+                if (idx > 0) p = p.substring(0, idx);
+                if (!paths.contains(p)) {
+                    labels.add("💾 SD / USB: " + p);
+                    paths.add(p);
+                }
+            }
+        } catch (Exception e) {}
+
+        try {
+            java.io.File[] kids =
+                new java.io.File("/storage").listFiles();
+            if (kids != null) {
+                for (java.io.File k : kids) {
+                    String p = k.getAbsolutePath();
+                    if (p.endsWith("emulated")
+                            || p.endsWith("self")) continue;
+                    if (!paths.contains(p) && k.canRead()) {
+                        labels.add("🔌 USB / SSD: " + p);
+                        paths.add(p);
+                    }
+                }
+            }
+        } catch (Exception e) {}
+
+        String[] arr = new String[labels.size()];
+        for (int i = 0; i < labels.size(); i++) {
+            try {
+                android.os.StatFs sf =
+                    new android.os.StatFs(paths.get(i));
+                long free = sf.getAvailableBytes();
+                long total = sf.getTotalBytes();
+                arr[i] = labels.get(i) + "\n"
+                    + (free / 1073741824) + " GB free / "
+                    + (total / 1073741824) + " GB";
+            } catch (Exception e) {
+                arr[i] = labels.get(i);
+            }
+        }
+
+        new AlertDialog.Builder(this)
+            .setTitle("💾 Storages")
+            .setItems(arr, (d, w) -> {
+                current = paths.get(w);
+                search.setText("");
+                show();
+            }).show();
+    }
+    
     void show() {
         
         title.setText("📁 CFileManager\n" + current);
