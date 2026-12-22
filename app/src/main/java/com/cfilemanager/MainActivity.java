@@ -96,7 +96,7 @@ public class MainActivity extends Activity {
         root.addView(top);
 
         search.addTextChangedListener(new TextWatcher() {
-            public void afterTextChanged(Editable s) { refresh(); }
+            public void afterTextChanged(Editable s) { refresh2(); }
             public void beforeTextChanged(CharSequence s,
                 int a, int b, int c) {}
             public void onTextChanged(CharSequence s,
@@ -178,7 +178,7 @@ public class MainActivity extends Activity {
             s / 1073741824.0);
     }
 
-    void refresh2() {
+    void refresh() {
         String q = search.getText().toString().toLowerCase();
         shown.clear();
         for (String it : items)
@@ -318,7 +318,7 @@ public class MainActivity extends Activity {
                 new File(current, b.substring(3)).lastModified(),
                 new File(current, a.substring(3)).lastModified()));
         }
-        refresh();
+        refresh2();
     }
 
     boolean isAudio(String n) {
