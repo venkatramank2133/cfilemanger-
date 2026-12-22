@@ -1,8 +1,10 @@
 package com.cfilemanager;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
+import android.graphics.BitmapFactory;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
@@ -12,14 +14,23 @@ import android.provider.Settings;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.MediaController;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
+import androidx.core.content.FileProvider;
 import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
 
 public class MainActivity extends Activity {
     static { System.loadLibrary("cfilemanager"); }
@@ -27,16 +38,17 @@ public class MainActivity extends Activity {
 
     TextView title;
     ListView list;
-    Button playBtn;
+    Button playBtn, pasteBtn;
     String current = "/storage/emulated/0";
     ArrayList<String> items = new ArrayList<>();
     MediaPlayer player;
     String playingPath = "";
+    String clipPath = null;
+    boolean clipCut = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
 
@@ -49,38 +61,246 @@ public class MainActivity extends Activity {
         root.addView(list, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
+        LinearLayout bar = new LinearLayout(this);
         playBtn = new Button(this);
         playBtn.setText("🎵 No song");
+        playBtn.setLayoutParams(new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         playBtn.setOnClickListener(v -> toggleAudio());
-        root.addView(playBtn);
+        pasteBtn = new Button(this);
+        pasteBtn.setText("📋 Paste");
+        pasteBtn.setVisibility(android.view.View.GONE);
+        pasteBtn.setOnClickListener(v -> doPaste());
+        bar.addView(playBtn);
+        bar.addView(pasteBtn);
+        root.addView(bar);
         setContentView(root);
 
-        list.setOnItemClickListener((parent, view, pos, id) -> {
+        list.setOnItemClickListener((p, v, pos, id) -> {
             String item = items.get(pos);
             String name = item.substring(3);
             String path = current + "/" + name;
             String low = name.toLowerCase();
-            if (item.startsWith("📁")) {
-                current = path;
-                show();
-            } else if (low.endsWith(".mp3") || low.endsWith(".m4a")
-                    || low.endsWith(".wav") || low.endsWith(".ogg")
-                    || low.endsWith(".flac") || low.endsWith(".aac")) {
-                playAudio(path, name);
-            } else if (low.endsWith(".mp4") || low.endsWith(".mkv")
-                    || low.endsWith(".3gp") || low.endsWith(".webm")) {
-                playVideo(path);
-            } else {
-                Toast.makeText(this, name, Toast.LENGTH_SHORT).show();
-            }
+            if (item.startsWith("📁")) { current = path; show(); }
+            else if (isAudio(low)) playAudio(path, name);
+            else if (isVideo(low)) playVideo(path);
+            else if (isImage(low)) showImage(path);
+            else toast(name);
         });
+
+        list.setOnItemLongClickListener((p, v, pos, id) -> {
+            String name = items.get(pos).substring(3);
+            showMenu(current + "/" + name, name);
+            return true;
+        });
+    }
+
+    boolean isAudio(String n) {
+        return n.endsWith(".mp3") || n.endsWith(".m4a")
+            || n.endsWith(".wav") || n.endsWith(".ogg")
+            || n.endsWith(".flac") || n.endsWith(".aac");
+    }
+    boolean isVideo(String n) {
+        return n.endsWith(".mp4") || n.endsWith(".mkv")
+            || n.endsWith(".3gp") || n.endsWith(".webm");
+    }
+    boolean isImage(String n) {
+        return n.endsWith(".jpg") || n.endsWith(".jpeg")
+            || n.endsWith(".png") || n.endsWith(".gif")
+            || n.endsWith(".webp") || n.endsWith(".bmp");
+    }
+    void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    void showMenu(String path, String name) {
+        String[] opts = {"✏️ Rename", "✂️ Cut", "📄 Copy",
+            "🗑️ Delete", "📤 Share", "🗜️ Zip", "📂 Unzip here"};
+        new AlertDialog.Builder(this)
+            .setTitle(name)
+            .setItems(opts, (d, w) -> {
+                if (w == 0) rename(path, name);
+                else if (w == 1) setClip(path, true);
+                else if (w == 2) setClip(path, false);
+                else if (w == 3) confirmDelete(path, name);
+                else if (w == 4) share(path);
+                else if (w == 5) zip(path, name);
+                else if (w == 6) unzip(path);
+            }).show();
+    }
+
+    void setClip(String path, boolean cut) {
+        clipPath = path;
+        clipCut = cut;
+        pasteBtn.setVisibility(android.view.View.VISIBLE);
+        toast((cut ? "Cut: " : "Copied: ")
+            + new File(path).getName());
+    }
+
+    void doPaste() {
+        if (clipPath == null) return;
+        File src = new File(clipPath);
+        File dst = new File(current, src.getName());
+        new Thread(() -> {
+            boolean ok = copyRec(src, dst);
+            if (ok && clipCut) deleteRec(src);
+            runOnUiThread(() -> {
+                toast(ok ? "Pasted ✅" : "Paste failed");
+                clipPath = null;
+                pasteBtn.setVisibility(android.view.View.GONE);
+                show();
+            });
+        }).start();
+    }
+
+    boolean copyRec(File src, File dst) {
+        try {
+            if (src.isDirectory()) {
+                dst.mkdirs();
+                File[] kids = src.listFiles();
+                if (kids != null)
+                    for (File k : kids)
+                        copyRec(k, new File(dst, k.getName()));
+                return true;
+            }
+            InputStream in = new FileInputStream(src);
+            FileOutputStream out = new FileOutputStream(dst);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            in.close(); out.close();
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    boolean deleteRec(File f) {
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) deleteRec(k);
+        }
+        return f.delete();
+    }
+
+    void confirmDelete(String path, String name) {
+        new AlertDialog.Builder(this)
+            .setTitle("Delete?")
+            .setMessage(name)
+            .setPositiveButton("Delete", (d, w) -> {
+                deleteRec(new File(path));
+                toast("Deleted 🗑️");
+                show();
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    void rename(String path, String name) {
+        EditText et = new EditText(this);
+        et.setText(name);
+        new AlertDialog.Builder(this)
+            .setTitle("Rename")
+            .setView(et)
+            .setPositiveButton("OK", (d, w) -> {
+                File dst = new File(current,
+                    et.getText().toString().trim());
+                toast(new File(path).renameTo(dst)
+                    ? "Renamed ✅" : "Failed");
+                show();
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    void share(String path) {
+        try {
+            Uri uri = FileProvider.getUriForFile(this,
+                "com.cfilemanager.provider", new File(path));
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, "Share"));
+        } catch (Exception e) { toast("Share failed"); }
+    }
+
+    void zip(String path, String name) {
+        toast("Zipping...");
+        new Thread(() -> {
+            try {
+                File src = new File(path);
+                File out = new File(current, name + ".zip");
+                ZipOutputStream zos = new ZipOutputStream(
+                    new FileOutputStream(out));
+                zipRec(src, src.getName(), zos);
+                zos.close();
+                runOnUiThread(() -> { toast("Zip ready ✅"); show(); });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Zip failed"));
+            }
+        }).start();
+    }
+
+    void zipRec(File f, String entry, ZipOutputStream zos)
+            throws Exception {
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null)
+                for (File k : kids)
+                    zipRec(k, entry + "/" + k.getName(), zos);
+            return;
+        }
+        zos.putNextEntry(new ZipEntry(entry));
+        InputStream in = new FileInputStream(f);
+        byte[] buf = new byte[8192];
+        int n;
+        while ((n = in.read(buf)) > 0) zos.write(buf, 0, n);
+        in.close();
+        zos.closeEntry();
+    }
+
+    void unzip(String path) {
+        if (!path.toLowerCase().endsWith(".zip")) {
+            toast("Not a zip file");
+            return;
+        }
+        toast("Unzipping...");
+        new Thread(() -> {
+            try {
+                ZipInputStream zis = new ZipInputStream(
+                    new FileInputStream(path));
+                ZipEntry e;
+                byte[] buf = new byte[8192];
+                while ((e = zis.getNextEntry()) != null) {
+                    File out = new File(current, e.getName());
+                    if (e.isDirectory()) { out.mkdirs(); continue; }
+                    out.getParentFile().mkdirs();
+                    FileOutputStream fos = new FileOutputStream(out);
+                    int n;
+                    while ((n = zis.read(buf)) > 0)
+                        fos.write(buf, 0, n);
+                    fos.close();
+                }
+                zis.close();
+                runOnUiThread(() -> { toast("Unzipped ✅"); show(); });
+            } catch (Exception ex) {
+                runOnUiThread(() -> toast("Unzip failed"));
+            }
+        }).start();
+    }
+
+    void showImage(String path) {
+        Dialog d = new Dialog(this,
+            android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        ImageView iv = new ImageView(this);
+        iv.setImageBitmap(BitmapFactory.decodeFile(path));
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        iv.setOnClickListener(v -> d.dismiss());
+        d.setContentView(iv);
+        d.show();
     }
 
     void playAudio(String path, String name) {
         try {
             if (path.equals(playingPath) && player != null) {
-                toggleAudio();
-                return;
+                toggleAudio(); return;
             }
             if (player != null) player.release();
             player = new MediaPlayer();
@@ -89,9 +309,7 @@ public class MainActivity extends Activity {
             player.start();
             playingPath = path;
             playBtn.setText("⏸ " + name);
-        } catch (Exception e) {
-            Toast.makeText(this, "Cannot play", Toast.LENGTH_SHORT).show();
-        }
+        } catch (Exception e) { toast("Cannot play"); }
     }
 
     void toggleAudio() {
@@ -127,21 +345,17 @@ public class MainActivity extends Activity {
         super.onResume();
         if (Build.VERSION.SDK_INT >= 30
                 && !Environment.isExternalStorageManager()) {
-            Intent i = new Intent(
+            startActivity(new Intent(
                 Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                Uri.parse("package:" + getPackageName()));
-            startActivity(i);
-        } else {
-            show();
-        }
+                Uri.parse("package:" + getPackageName())));
+        } else show();
     }
 
     void show() {
         title.setText("📁 CFileManager\n" + current);
         items.clear();
-        for (String line : listFiles(current).split("\n")) {
+        for (String line : listFiles(current).split("\n"))
             if (!line.isEmpty()) items.add(line);
-        }
         list.setAdapter(new ArrayAdapter<>(this,
             android.R.layout.simple_list_item_1, items));
     }
@@ -152,8 +366,6 @@ public class MainActivity extends Activity {
         if (parent != null && current.length() > 19) {
             current = parent.getAbsolutePath();
             show();
-        } else {
-            super.onBackPressed();
-        }
+        } else super.onBackPressed();
     }
 }
