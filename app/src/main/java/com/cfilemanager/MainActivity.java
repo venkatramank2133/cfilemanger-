@@ -811,12 +811,18 @@ public class MainActivity extends Activity {
     }
 
     @Override
+        @Override
     public void onBackPressed() {
+        if (current.equals("/")) {
+            current = ROOT;
+            search.setText("");
+            show();
+            return;
+        }
         File parent = new File(current).getParentFile();
-        if (parent != null && current.length() > 19) {
+        if (parent != null && !current.equals(ROOT)) {
             current = parent.getAbsolutePath();
             search.setText("");
             show();
         } else super.onBackPressed();
     }
-}
