@@ -14,6 +14,9 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
@@ -33,7 +36,11 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.InputStream;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.Locale;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
@@ -44,9 +51,12 @@ public class MainActivity extends Activity {
 
     TextView title;
     ListView list;
-    Button playBtn, pasteBtn;
+    Button playBtn, pasteBtn, sortBtn;
+    EditText search;
     String current = "/storage/emulated/0";
     ArrayList<String> items = new ArrayList<>();
+    ArrayList<String> shown = new ArrayList<>();
+    int sortMode = 0;
     MediaPlayer player;
     String playingPath = "";
     String clipPath = null;
@@ -60,8 +70,34 @@ public class MainActivity extends Activity {
 
         title = new TextView(this);
         title.setTextSize(16);
-        title.setPadding(30, 30, 30, 30);
+        title.setPadding(30, 30, 30, 10);
         root.addView(title);
+
+        LinearLayout top = new LinearLayout(this);
+        search = new EditText(this);
+        search.setHint("🔍 Search");
+        search.setSingleLine(true);
+        search.setLayoutParams(new LinearLayout.LayoutParams(
+            0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        sortBtn = new Button(this);
+        sortBtn.setText("↕ Name");
+        sortBtn.setOnClickListener(v -> {
+            sortMode = (sortMode + 1) % 3;
+            sortBtn.setText(sortMode == 0 ? "↕ Name"
+                : sortMode == 1 ? "↕ Size" : "↕ Date");
+            show();
+        });
+        top.addView(search);
+        top.addView(sortBtn);
+        root.addView(top);
+
+        search.addTextChangedListener(new TextWatcher() {
+            public void afterTextChanged(Editable s) { refresh(); }
+            public void beforeTextChanged(CharSequence s,
+                int a, int b, int c) {}
+            public void onTextChanged(CharSequence s,
+                int a, int b, int c) {}
+        });
 
         list = new ListView(this);
         root.addView(list, new LinearLayout.LayoutParams(
@@ -75,7 +111,7 @@ public class MainActivity extends Activity {
         playBtn.setOnClickListener(v -> toggleAudio());
         pasteBtn = new Button(this);
         pasteBtn.setText("📋 Paste");
-        pasteBtn.setVisibility(android.view.View.GONE);
+        pasteBtn.setVisibility(View.GONE);
         pasteBtn.setOnClickListener(v -> doPaste());
         bar.addView(playBtn);
         bar.addView(pasteBtn);
@@ -83,11 +119,15 @@ public class MainActivity extends Activity {
         setContentView(root);
 
         list.setOnItemClickListener((p, v, pos, id) -> {
-            String item = items.get(pos);
+            String item = shown.get(pos);
             String name = item.substring(3);
             String path = current + "/" + name;
             String low = name.toLowerCase();
-            if (item.startsWith("📁")) { current = path; show(); }
+            if (item.startsWith("📁")) {
+                current = path;
+                search.setText("");
+                show();
+            }
             else if (isAudio(low)) playAudio(path, name);
             else if (isVideo(low)) playVideo(path);
             else if (isImage(low)) showImage(path);
@@ -99,10 +139,85 @@ public class MainActivity extends Activity {
         });
 
         list.setOnItemLongClickListener((p, v, pos, id) -> {
-            String name = items.get(pos).substring(3);
+            String name = shown.get(pos).substring(3);
             showMenu(current + "/" + name, name);
             return true;
         });
+    }
+
+    String iconFor(String item) {
+        if (item.startsWith("📁")) return "📁";
+        String n = item.substring(3).toLowerCase();
+        if (isAudio(n)) return "🎵";
+        if (isVideo(n)) return "🎬";
+        if (isImage(n)) return "🖼️";
+        if (n.endsWith(".pdf")) return "📕";
+        if (n.endsWith(".apk")) return "📦";
+        if (n.endsWith(".zip")) return "🗜️";
+        if (isText(n)) return "📝";
+        return "📄";
+    }
+
+    String sizeText(File f) {
+        if (f.isDirectory()) {
+            String[] k = f.list();
+            return (k == null ? 0 : k.length) + " items";
+        }
+        long s = f.length();
+        if (s < 1024) return s + " B";
+        if (s < 1024 * 1024)
+            return String.format(Locale.US, "%.1f kB", s / 1024.0);
+        if (s < 1024L * 1024 * 1024)
+            return String.format(Locale.US, "%.2f MB",
+                s / 1048576.0);
+        return String.format(Locale.US, "%.2f GB",
+            s / 1073741824.0);
+    }
+
+    void refresh() {
+        String q = search.getText().toString().toLowerCase();
+        shown.clear();
+        for (String it : items)
+            if (it.toLowerCase().contains(q)) shown.add(it);
+
+        list.setAdapter(new ArrayAdapter<String>(this,
+                android.R.layout.simple_list_item_2,
+                android.R.id.text1, shown) {
+            @Override
+            public View getView(int pos, View cv, ViewGroup parent) {
+                View v = super.getView(pos, cv, parent);
+                String item = shown.get(pos);
+                String name = item.substring(3);
+                File f = new File(current, name);
+                TextView t1 = v.findViewById(android.R.id.text1);
+                TextView t2 = v.findViewById(android.R.id.text2);
+                t1.setText(iconFor(item) + "  " + name);
+                t1.setTextSize(17);
+                String date = new SimpleDateFormat(
+                    "MMM dd, yyyy", Locale.US)
+                    .format(new Date(f.lastModified()));
+                t2.setText(sizeText(f) + "   •   " + date);
+                return v;
+            }
+        });
+    }
+
+    void show() {
+        title.setText("📁 CFileManager\n" + current);
+        items.clear();
+        for (String line : listFiles(current).split("\n"))
+            if (!line.isEmpty()) items.add(line);
+
+        if (sortMode == 1) {
+            Collections.sort(items, (a, b) -> Long.compare(
+                new File(current, b.substring(3)).length(),
+                new File(current, a.substring(3)).length()));
+        } else if (sortMode == 2) {
+            Collections.sort(items, (a, b) -> Long.compare(
+                new File(current, b.substring(3)).lastModified(),
+                new File(current, a.substring(3)).lastModified()));
+        }
+        refresh();
     }
 
     boolean isAudio(String n) {
@@ -139,7 +254,6 @@ public class MainActivity extends Activity {
                 new File(path), ParcelFileDescriptor.MODE_READ_ONLY);
             PdfRenderer renderer = new PdfRenderer(fd);
             int[] pageNo = {0};
-
             Dialog d = new Dialog(this,
                 android.R.style.Theme_Black_NoTitleBar_Fullscreen);
             LinearLayout root = new LinearLayout(this);
@@ -148,7 +262,6 @@ public class MainActivity extends Activity {
             iv.setBackgroundColor(0xFFFFFFFF);
             root.addView(iv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
-
             LinearLayout bar = new LinearLayout(this);
             Button prev = new Button(this);
             prev.setText("⬅ Prev");
@@ -161,10 +274,8 @@ public class MainActivity extends Activity {
             bar.addView(info);
             bar.addView(next);
             root.addView(bar);
-
             Runnable render = () -> {
-                PdfRenderer.Page page =
-                    renderer.openPage(pageNo[0]);
+                PdfRenderer.Page page = renderer.openPage(pageNo[0]);
                 Bitmap bmp = Bitmap.createBitmap(
                     page.getWidth() * 2, page.getHeight() * 2,
                     Bitmap.Config.ARGB_8888);
@@ -202,13 +313,10 @@ public class MainActivity extends Activity {
                     new FileReader(path));
                 String line;
                 while ((line = br.readLine()) != null
-                        && sb.length() < 200000) {
+                        && sb.length() < 200000)
                     sb.append(line).append("\n");
-                }
                 br.close();
-            } catch (Exception e) {
-                sb.append("Cannot read file");
-            }
+            } catch (Exception e) { sb.append("Cannot read file"); }
             runOnUiThread(() -> {
                 Dialog d = new Dialog(this,
                     android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
@@ -257,7 +365,7 @@ public class MainActivity extends Activity {
     void setClip(String path, boolean cut) {
         clipPath = path;
         clipCut = cut;
-        pasteBtn.setVisibility(android.view.View.VISIBLE);
+        pasteBtn.setVisibility(View.VISIBLE);
         toast((cut ? "Cut: " : "Copied: ")
             + new File(path).getName());
     }
@@ -272,7 +380,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 toast(ok ? "Pasted ✅" : "Paste failed");
                 clipPath = null;
-                pasteBtn.setVisibility(android.view.View.GONE);
+                pasteBtn.setVisibility(View.GONE);
                 show();
             });
         }).start();
@@ -434,63 +542,4 @@ public class MainActivity extends Activity {
             player.start();
             playingPath = path;
             playBtn.setText("⏸ " + name);
-        } catch (Exception e) { toast("Cannot play"); }
-    }
-
-    void toggleAudio() {
-        if (player == null) return;
-        if (player.isPlaying()) {
-            player.pause();
-            playBtn.setText("▶ " + new File(playingPath).getName());
-        } else {
-            player.start();
-            playBtn.setText("⏸ " + new File(playingPath).getName());
-        }
-    }
-
-    void playVideo(String path) {
-        Dialog d = new Dialog(this,
-            android.R.style.Theme_Black_NoTitleBar_Fullscreen);
-        VideoView vv = new VideoView(this);
-        vv.setLayoutParams(new ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT));
-        MediaController mc = new MediaController(this);
-        mc.setAnchorView(vv);
-        vv.setMediaController(mc);
-        vv.setVideoPath(path);
-        d.setContentView(vv);
-        d.setOnDismissListener(x -> vv.stopPlayback());
-        d.show();
-        vv.start();
-    }
-
-    @Override
-    protected void onResume() {
-        super.onResume();
-        if (Build.VERSION.SDK_INT >= 30
-                && !Environment.isExternalStorageManager()) {
-            startActivity(new Intent(
-                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
-                Uri.parse("package:" + getPackageName())));
-        } else show();
-    }
-
-    void show() {
-        title.setText("📁 CFileManager\n" + current);
-        items.clear();
-        for (String line : listFiles(current).split("\n"))
-            if (!line.isEmpty()) items.add(line);
-        list.setAdapter(new ArrayAdapter<>(this,
-            android.R.layout.simple_list_item_1, items));
-    }
-
-    @Override
-    public void onBackPressed() {
-        File parent = new File(current).getParentFile();
-        if (parent != null && current.length() > 19) {
-            current = parent.getAbsolutePath();
-            show();
-        } else super.onBackPressed();
-    }
-}
+        } catch (Exce
