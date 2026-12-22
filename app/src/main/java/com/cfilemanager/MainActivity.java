@@ -516,10 +516,62 @@ public class MainActivity extends Activity {
             startActivity(i);
         } catch (Exception e) { toast("Install failed"); }
     }
+    void openWith(String path, String mime) {
+        try {
+            if (mime == null) {
+                String ext = "";
+                int dot = path.lastIndexOf('.');
+                if (dot > 0) ext = path.substring(dot + 1)
+                    .toLowerCase();
+                mime = android.webkit.MimeTypeMap
+                    .getSingleton().getMimeTypeFromExtension(ext);
+                if (mime == null) mime = "*/*";
+            }
+            Uri uri = FileProvider.getUriForFile(this,
+                "com.cfilemanager.provider", new File(path));
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, mime);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, "Open with"));
+        } catch (Exception e) {
+            toast("Open panna app illa");
+        }
+    }
 
+    void openAs(String path) {
+        String[] types = {"🖼️ Image", "🎬 Video", "🎵 Audio",
+            "📝 Text", "📕 PDF", "📄 Any"};
+        String[] mimes = {"image/*", "video/*", "audio/*",
+            "text/*", "application/pdf", "*/*"};
+        new AlertDialog.Builder(this)
+            .setTitle("🎭 Open as")
+            .setItems(types, (d, w) -> openWith(path, mimes[w]))
+            .show();
+    }
+
+    void properties(String path, String name) {
+        File f = new File(path);
+        String date = new SimpleDateFormat(
+            "MMM dd, yyyy hh:mm a", Locale.US)
+            .format(new Date(f.lastModified()));
+        String msg = "Name: " + name
+            + "\n\nPath: " + path
+            + "\n\nSize: " + sizeText(f)
+            + (f.isDirectory() ? ""
+                : " (" + f.length() + " bytes)")
+            + "\n\nModified: " + date
+            + "\n\nType: " + (f.isDirectory()
+                ? "Folder" : "File");
+        new AlertDialog.Builder(this)
+            .setTitle("ℹ️ Properties")
+            .setMessage(msg)
+            .setPositiveButton("OK", null).show();
+    }
+    
     void showMenu(String path, String name) {
-        String[] opts = {"✏️ Rename", "✂️ Cut", "📄 Copy",
-            "🗑️ Delete", "📤 Share", "🗜️ Zip", "📂 Unzip here"};
+                String[] opts = {"✏️ Rename", "✂️ Cut", "📄 Copy",
+            "🗑️ Delete", "📤 Share", "🗜️ Zip", "📂 Unzip here",
+            "↗️ Open with", "🎭 Open as", "ℹ️ Properties"};
         new AlertDialog.Builder(this)
             .setTitle(name)
             .setItems(opts, (d, w) -> {
@@ -530,6 +582,9 @@ public class MainActivity extends Activity {
                 else if (w == 4) share(path);
                 else if (w == 5) zip(path, name);
                 else if (w == 6) unzip(path);
+                else if (w == 7) openWith(path, null);
+                else if (w == 8) openAs(path);
+                else if (w == 9) properties(path, name);
             }).show();
     }
 
