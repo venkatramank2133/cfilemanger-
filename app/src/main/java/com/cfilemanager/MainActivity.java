@@ -4,12 +4,15 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.Dialog;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.pdf.PdfRenderer;
 import android.media.MediaPlayer;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.ParcelFileDescriptor;
 import android.provider.Settings;
 import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
@@ -19,13 +22,16 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ListView;
 import android.widget.MediaController;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.VideoView;
 import androidx.core.content.FileProvider;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.FileReader;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.zip.ZipEntry;
@@ -85,6 +91,10 @@ public class MainActivity extends Activity {
             else if (isAudio(low)) playAudio(path, name);
             else if (isVideo(low)) playVideo(path);
             else if (isImage(low)) showImage(path);
+            else if (low.endsWith(".pdf")) showPdf(path);
+            else if (isText(low)) showText(path, name);
+            else if (low.endsWith(".apk")) installApk(path);
+            else if (low.endsWith(".zip")) unzip(path);
             else toast(name);
         });
 
@@ -109,8 +119,123 @@ public class MainActivity extends Activity {
             || n.endsWith(".png") || n.endsWith(".gif")
             || n.endsWith(".webp") || n.endsWith(".bmp");
     }
+    boolean isText(String n) {
+        return n.endsWith(".txt") || n.endsWith(".java")
+            || n.endsWith(".py") || n.endsWith(".xml")
+            || n.endsWith(".json") || n.endsWith(".vcf")
+            || n.endsWith(".md") || n.endsWith(".html")
+            || n.endsWith(".css") || n.endsWith(".js")
+            || n.endsWith(".c") || n.endsWith(".cpp")
+            || n.endsWith(".gradle") || n.endsWith(".properties")
+            || n.endsWith(".log") || n.endsWith(".csv");
+    }
     void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    void showPdf(String path) {
+        try {
+            ParcelFileDescriptor fd = ParcelFileDescriptor.open(
+                new File(path), ParcelFileDescriptor.MODE_READ_ONLY);
+            PdfRenderer renderer = new PdfRenderer(fd);
+            int[] pageNo = {0};
+
+            Dialog d = new Dialog(this,
+                android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+            LinearLayout root = new LinearLayout(this);
+            root.setOrientation(LinearLayout.VERTICAL);
+            ImageView iv = new ImageView(this);
+            iv.setBackgroundColor(0xFFFFFFFF);
+            root.addView(iv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1));
+
+            LinearLayout bar = new LinearLayout(this);
+            Button prev = new Button(this);
+            prev.setText("⬅ Prev");
+            TextView info = new TextView(this);
+            info.setTextColor(0xFFFFFFFF);
+            info.setPadding(20, 20, 20, 20);
+            Button next = new Button(this);
+            next.setText("Next ➡");
+            bar.addView(prev);
+            bar.addView(info);
+            bar.addView(next);
+            root.addView(bar);
+
+            Runnable render = () -> {
+                PdfRenderer.Page page =
+                    renderer.openPage(pageNo[0]);
+                Bitmap bmp = Bitmap.createBitmap(
+                    page.getWidth() * 2, page.getHeight() * 2,
+                    Bitmap.Config.ARGB_8888);
+                bmp.eraseColor(0xFFFFFFFF);
+                page.render(bmp, null, null,
+                    PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                page.close();
+                iv.setImageBitmap(bmp);
+                info.setText((pageNo[0] + 1) + " / "
+                    + renderer.getPageCount());
+            };
+            prev.setOnClickListener(v -> {
+                if (pageNo[0] > 0) { pageNo[0]--; render.run(); }
+            });
+            next.setOnClickListener(v -> {
+                if (pageNo[0] < renderer.getPageCount() - 1) {
+                    pageNo[0]++; render.run();
+                }
+            });
+            d.setOnDismissListener(x -> {
+                try { renderer.close(); fd.close(); }
+                catch (Exception e) {}
+            });
+            d.setContentView(root);
+            d.show();
+            render.run();
+        } catch (Exception e) { toast("PDF open failed"); }
+    }
+
+    void showText(String path, String name) {
+        new Thread(() -> {
+            StringBuilder sb = new StringBuilder();
+            try {
+                BufferedReader br = new BufferedReader(
+                    new FileReader(path));
+                String line;
+                while ((line = br.readLine()) != null
+                        && sb.length() < 200000) {
+                    sb.append(line).append("\n");
+                }
+                br.close();
+            } catch (Exception e) {
+                sb.append("Cannot read file");
+            }
+            runOnUiThread(() -> {
+                Dialog d = new Dialog(this,
+                    android.R.style.Theme_Material_Light_NoActionBar_Fullscreen);
+                ScrollView sv = new ScrollView(this);
+                TextView tv = new TextView(this);
+                tv.setText(name + "\n\n" + sb);
+                tv.setTextSize(14);
+                tv.setPadding(30, 30, 30, 30);
+                tv.setTextIsSelectable(true);
+                sv.addView(tv);
+                d.setContentView(sv);
+                d.show();
+            });
+        }).start();
+    }
+
+    void installApk(String path) {
+        try {
+            Uri uri = FileProvider.getUriForFile(this,
+                "com.cfilemanager.provider", new File(path));
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri,
+                "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+        } catch (Exception e) { toast("Install failed"); }
     }
 
     void showMenu(String path, String name) {
