@@ -89,6 +89,10 @@ public class MainActivity extends Activity {
         });
         top.addView(search);
         top.addView(sortBtn);
+                Button netBtn = new Button(this);
+        netBtn.setText("🌐");
+        netBtn.setOnClickListener(v -> Server.toggle(this));
+        top.addView(netBtn);
         root.addView(top);
 
         search.addTextChangedListener(new TextWatcher() {
