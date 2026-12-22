@@ -9,10 +9,15 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
+import java.util.Arrays;
+import java.util.Enumeration;
 
 public class Server {
     static ServerSocket socket;
@@ -28,12 +33,12 @@ public class Server {
             return;
         }
         start(a);
-        String ip = getIp(a);
+        String ip = getIp2(a);
         new AlertDialog.Builder(a)
             .setTitle("🌐 Access from network")
-            .setMessage("Computer browser-la indha address podunga:\n\n"
+            .setMessage("Browser-la indha address podunga:\n\n"
                 + "http://" + ip + ":8080\n\n"
-                + "Phone-um computer-um ore Wi-Fi-la irukkanum.\n"
+                + "Rendum ore Wi-Fi / Hotspot-la irukkanum.\n"
                 + "Stop panna marubadiyum 🌐 button thodunga.")
             .setPositiveButton("OK", null).show();
     }
@@ -43,10 +48,35 @@ public class Server {
             WifiManager wm = (WifiManager) a.getApplicationContext()
                 .getSystemService(Context.WIFI_SERVICE);
             int ip = wm.getConnectionInfo().getIpAddress();
-            if (ip == 0) return "Wi-Fi connect pannunga";
+            if (ip == 0) return "Wi-Fi / Hotspot ON pannunga";
             return (ip & 0xff) + "." + ((ip >> 8) & 0xff) + "."
                 + ((ip >> 16) & 0xff) + "." + ((ip >> 24) & 0xff);
         } catch (Exception e) { return "?"; }
+    }
+
+    static String getIp2(Activity a) {
+        try {
+            Enumeration<NetworkInterface> en =
+                NetworkInterface.getNetworkInterfaces();
+            String found = null;
+            while (en.hasMoreElements()) {
+                NetworkInterface ni = en.nextElement();
+                Enumeration<InetAddress> addrs =
+                    ni.getInetAddresses();
+                while (addrs.hasMoreElements()) {
+                    InetAddress ad = addrs.nextElement();
+                    if (!ad.isLoopbackAddress()
+                            && ad instanceof Inet4Address) {
+                        String ip = ad.getHostAddress();
+                        if (ip.startsWith("192.168."))
+                            return ip;
+                        found = ip;
+                    }
+                }
+            }
+            if (found != null) return found;
+        } catch (Exception e) {}
+        return getIp(a);
     }
 
     static void start(Activity a) {
@@ -83,11 +113,13 @@ public class Server {
             if (f.isDirectory()) {
                 StringBuilder html = new StringBuilder();
                 html.append("<html><head><meta charset='utf-8'>")
+                    .append("<meta name='viewport' ")
+                    .append("content='width=device-width'>")
                     .append("<title>CFileManager</title></head><body>")
                     .append("<h2>📁 ").append(path).append("</h2>");
                 File[] kids = f.listFiles();
                 if (kids != null) {
-                    java.util.Arrays.sort(kids, (x, y) ->
+                    Arrays.sort(kids, (x, y) ->
                         x.getName().compareToIgnoreCase(y.getName()));
                     for (File k : kids) {
                         String link = (path.equals("/") ? "" : path)
