@@ -542,4 +542,55 @@ public class MainActivity extends Activity {
             player.start();
             playingPath = path;
             playBtn.setText("⏸ " + name);
-        } catch (Exce
+        } catch (Exception e) { toast("Cannot play"); }
+    }
+
+    void toggleAudio() {
+        if (player == null) return;
+        if (player.isPlaying()) {
+            player.pause();
+            playBtn.setText("▶ " + new File(playingPath).getName());
+        } else {
+            player.start();
+            playBtn.setText("⏸ " + new File(playingPath).getName());
+        }
+    }
+
+    void playVideo(String path) {
+        Dialog d = new Dialog(this,
+            android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        VideoView vv = new VideoView(this);
+        vv.setLayoutParams(new ViewGroup.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        MediaController mc = new MediaController(this);
+        mc.setAnchorView(vv);
+        vv.setMediaController(mc);
+        vv.setVideoPath(path);
+        d.setContentView(vv);
+        d.setOnDismissListener(x -> vv.stopPlayback());
+        d.show();
+        vv.start();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (Build.VERSION.SDK_INT >= 30
+                && !Environment.isExternalStorageManager()) {
+            startActivity(new Intent(
+                Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                Uri.parse("package:" + getPackageName())));
+        } else show();
+    }
+
+    @Override
+    public void onBackPressed() {
+        File parent = new File(current).getParentFile();
+        if (parent != null && current.length() > 19) {
+            current = parent.getAbsolutePath();
+            search.setText("");
+            show();
+        } else super.onBackPressed();
+    }
+}
