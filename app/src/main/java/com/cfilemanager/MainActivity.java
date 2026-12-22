@@ -810,7 +810,6 @@ public class MainActivity extends Activity {
         } else show();
     }
 
-    @Override
         @Override
     public void onBackPressed() {
         if (current.equals("/")) {
