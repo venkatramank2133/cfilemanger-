@@ -93,6 +93,11 @@ public class MainActivity extends Activity {
         netBtn.setText("🌐");
         netBtn.setOnClickListener(v -> Server.toggle(this));
         top.addView(netBtn);
+                Button vidBtn = new Button(this);
+        vidBtn.setText("🎬");
+        vidBtn.setOnClickListener(v -> startActivity(
+            new Intent(this, Videos.class)));
+        top.addView(vidBtn);
         root.addView(top);
 
         search.addTextChangedListener(new TextWatcher() {
