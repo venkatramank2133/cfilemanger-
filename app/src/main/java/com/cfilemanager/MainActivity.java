@@ -813,13 +813,13 @@ public class MainActivity extends Activity {
         @Override
     public void onBackPressed() {
         if (current.equals("/")) {
-            current = ROOT;
+           current = "/storage/emulated/0";
             search.setText("");
             show();
             return;
         }
         File parent = new File(current).getParentFile();
-        if (parent != null && !current.equals(ROOT)) {
+          if (parent != null && !current.equals("/storage/emulated/0")) {
             current = parent.getAbsolutePath();
             search.setText("");
             show();
