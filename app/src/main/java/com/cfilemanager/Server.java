@@ -58,6 +58,11 @@ public class Server {
         btn.setTextColor(Color.WHITE);
         lay.addView(btn);
 
+        Button connectBtn = new Button(a);
+        connectBtn.setText("CONNECT TO FTP");
+        connectBtn.setOnClickListener(v -> Client.show(a));
+        lay.addView(connectBtn);
+
         Runnable refresh = () -> {
             if (running) {
                 info.setText("Enter this address in the FTP client:\n\n"
