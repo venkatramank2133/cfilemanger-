@@ -32,8 +32,8 @@ public class MainActivity extends Activity {
         "⬇️\nDownloads", "🖼️\nImages",
         "🎵\nAudio", "🎬\nVideos",
         "📄\nDocuments", "📦\nApps",
-        "🆕\nNew files", "🗑️\nRecycle Bin"
-        "🌐\nNetwork" "🎙️\nRecorder"
+        "🆕\nNew files", "🗑️\nRecycle Bin",
+        "🌐\nNetwork", "🎙️\nRecorder",
         "📷\nCamera"
     };
 
@@ -84,6 +84,8 @@ public class MainActivity extends Activity {
     void onTile(String tile) {
         if (tile.contains("Main storage"))
             openFolder("/storage/emulated/0");
+        else if (tile.contains("Memory card"))
+            UsbTool.open(this);
         else if (tile.contains("Downloads"))
             openFolder("/storage/emulated/0/Download");
         else if (tile.contains("Apps"))
@@ -103,8 +105,6 @@ public class MainActivity extends Activity {
         else if (tile.contains("Camera"))
             CameraTool.open(this);
         else toast(tile + " வரும் 😁");
-        else if (tile.contains("Memory card"))
-            UsbTool.open(this);
     }
 
     void openFolder(String path) {
@@ -122,7 +122,8 @@ public class MainActivity extends Activity {
     void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
-        @Override
+
+    @Override
     protected void onActivityResult(int req, int res, Intent d) {
         super.onActivityResult(req, res, d);
         UsbTool.result(this, req, res, d);
