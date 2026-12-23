@@ -14,6 +14,9 @@ public class MainActivity extends Activity {
     String clipPath = null;
     boolean clipCut = false;
     Button pasteBtn;
+    Button playBtn;
+    android.media.MediaPlayer player;
+    String playingPath = "";
     int sortMode = 0;
     boolean showHidden = false;
 
