@@ -1,130 +1,261 @@
 package com.cfilemanager;
 
 import android.app.AlertDialog;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
-import android.widget.LinearLayout;
-import android.widget.ListView;
-import android.widget.TextView;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.net.Uri;
+import android.os.StatFs;
+import android.view.*;
+import android.widget.*;
 import java.io.File;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.List;
+import java.text.SimpleDateFormat;
+import java.util.*;
 
 public class FolderTool {
-    static List<File> items = new ArrayList<>();
+    static List<File> files = new ArrayList<>();
+    static List<File> images = new ArrayList<>();
+    static int imgPos = 0;
+    static Map<String, Bitmap> cache = new HashMap<>();
 
     public static void open(MainActivity a, String path) {
         a.current = path;
-        File dir = new File(path);
-        File[] arr = dir.listFiles();
-        items.clear();
-        if (arr != null) {
-            Arrays.sort(arr, (x, y) -> {
-                if (x.isDirectory() != y.isDirectory())
-                    return x.isDirectory() ? -1 : 1;
-                return x.getName().compareToIgnoreCase(y.getName());
-            });
-            items.addAll(Arrays.asList(arr));
-        }
-
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
 
         LinearLayout top = new LinearLayout(a);
         Button back = new Button(a);
         back.setText("⬅");
-        back.setOnClickListener(v -> goBack(a));
+        back.setOnClickListener(v -> {
+            String parent = new File(path).getParent();
+            if (parent == null
+                    || path.equals("/storage/emulated/0"))
+                a.recreate();
+            else open(a, parent);
+        });
         TextView title = new TextView(a);
-        title.setText(path);
-        title.setTextSize(15);
-        title.setPadding(20, 25, 20, 25);
-        Button mic = new Button(a);
-        mic.setText("🎤");
-        mic.setOnClickListener(v -> VoiceTool.listen(a));
+        title.setText(new File(path).getName() + "\n" + used());
+        title.setTextSize(16);
+        title.setPadding(20, 15, 20, 15);
         top.addView(back);
         top.addView(title, new LinearLayout.LayoutParams(
             0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        top.addView(mic);
         root.addView(top);
 
-        List<String> names = new ArrayList<>();
-        int n = 1;
-        for (File f : items)
-            names.add((n++) + ". " + icon(f) + " " + f.getName());
-
         ListView list = new ListView(a);
-        list.setAdapter(new ArrayAdapter<>(a,
-            android.R.layout.simple_list_item_1, names));
-        list.setOnItemClickListener((p, v, pos, id) ->
-            tap(a, items.get(pos)));
-        list.setOnItemLongClickListener((p, v, pos, id) -> {
-            menu(a, items.get(pos));
-            return true;
-        });
         root.addView(list, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
-
-        if (a.pasteBtn.getParent() != null)
-            ((ViewGroup) a.pasteBtn.getParent())
-                .removeView(a.pasteBtn);
-        a.pasteBtn.setVisibility(
-            a.clipPath == null ? View.GONE : View.VISIBLE);
-        root.addView(a.pasteBtn);
         a.setContentView(root);
+
+        new Thread(() -> {
+            File[] fs = new File(path).listFiles();
+            files = new ArrayList<>();
+            if (fs != null) files.addAll(Arrays.asList(fs));
+            files.sort((x, y) -> x.isDirectory() == y.isDirectory()
+                ? x.getName().compareToIgnoreCase(y.getName())
+                : x.isDirectory() ? -1 : 1);
+            a.runOnUiThread(() -> {
+                title.setText(new File(path).getName()
+                    + " (" + files.size() + ")\n" + used());
+                list.setAdapter(adapter(a));
+            });
+        }).start();
+
+        list.setOnItemClickListener((p, v, pos, id) -> {
+            File f = files.get(pos);
+            if (f.isDirectory()) open(a, f.getPath());
+            else if (isImage(f)) viewer(a, f);
+            else if (isAudio(f)) a.playAudio(f.getPath(), f.getName());
+            else if (isVideo(f)) a.playVideo(f.getPath());
+            else openOther(a, f);
+        });
+        list.setOnItemLongClickListener((p, v, pos, id) -> {
+            menu(a, files.get(pos), path);
+            return true;
+        });
     }
 
-    static void goBack(MainActivity a) {
-        String parent = new File(a.current).getParent();
-        if (parent == null || a.current.equals("/storage/emulated/0"))
-            a.recreate();
-        else open(a, parent);
+    static BaseAdapter adapter(MainActivity a) {
+        return new BaseAdapter() {
+            public int getCount() { return files.size(); }
+            public Object getItem(int i) { return files.get(i); }
+            public long getItemId(int i) { return i; }
+            public View getView(int i, View old, ViewGroup parent) {
+                File f = files.get(i);
+                LinearLayout row = new LinearLayout(a);
+                row.setPadding(20, 15, 20, 15);
+
+                ImageView icon = new ImageView(a);
+                icon.setLayoutParams(new LinearLayout.LayoutParams(110, 110));
+                icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                if (isImage(f)) thumb(a, f, icon);
+                else icon.setImageResource(f.isDirectory()
+                    ? android.R.drawable.ic_dialog_dialer
+                    : android.R.drawable.ic_dialog_info);
+                row.addView(icon);
+
+                LinearLayout mid = new LinearLayout(a);
+                mid.setOrientation(LinearLayout.VERTICAL);
+                mid.setPadding(25, 0, 0, 0);
+                TextView name = new TextView(a);
+                name.setText((i + 1) + ". " + f.getName());
+                name.setTextSize(16);
+                TextView sub = new TextView(a);
+                sub.setText(f.isDirectory()
+                    ? items(f) : size(f.length()));
+                sub.setTextSize(12);
+                mid.addView(name);
+                mid.addView(sub);
+                row.addView(mid, new LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+
+                TextView date = new TextView(a);
+                date.setText(new SimpleDateFormat("MMM d, yyyy",
+                    Locale.US).format(new Date(f.lastModified())));
+                date.setTextSize(12);
+                row.addView(date);
+                return row;
+            }
+        };
     }
 
-    static String icon(File f) {
-        if (f.isDirectory()) return "📁";
-        String s = f.getName().toLowerCase();
-        if (s.endsWith(".mp4") || s.endsWith(".mkv")) return "🎬";
-        if (s.endsWith(".mp3") || s.endsWith(".m4a")) return "🎵";
-        if (s.endsWith(".jpg") || s.endsWith(".png")) return "🖼️";
-        if (s.endsWith(".pdf")) return "📄";
-        if (s.endsWith(".apk")) return "📦";
-        if (s.endsWith(".txt")) return "✏️";
-        return "📃";
+    static void thumb(MainActivity a, File f, ImageView icon) {
+        Bitmap b = cache.get(f.getPath());
+        if (b != null) { icon.setImageBitmap(b); return; }
+        icon.setImageResource(android.R.drawable.ic_menu_gallery);
+        new Thread(() -> {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 8;
+            Bitmap bmp = BitmapFactory.decodeFile(f.getPath(), o);
+            if (bmp != null) {
+                cache.put(f.getPath(), bmp);
+                a.runOnUiThread(() -> icon.setImageBitmap(bmp));
+            }
+        }).start();
     }
 
-    static void tap(MainActivity a, File f) {
-        if (f.isDirectory()) { open(a, f.getPath()); return; }
-        String s = f.getName().toLowerCase();
-        if (s.endsWith(".mp4") || s.endsWith(".mkv"))
-            a.playVideo(f.getPath());
-        else if (s.endsWith(".mp3") || s.endsWith(".m4a"))
-            a.playAudio(f.getPath(), f.getName());
-        else if (s.endsWith(".jpg") || s.endsWith(".png"))
-            ImageTool.open(a, f.getPath());
-        else if (s.endsWith(".pdf"))
-            PdfTool.open(a, f.getPath());
-        else if (s.endsWith(".txt"))
-            TextTool.open(a, f.getPath());
-        else if (s.endsWith(".apk"))
-            ApkTool.install(a, f.getPath());
-        else a.toast(f.getName());
+    static void viewer(MainActivity a, File start) {
+        images = new ArrayList<>();
+        for (File f : files) if (isImage(f)) images.add(f);
+        imgPos = images.indexOf(start);
+        showImage(a);
     }
 
-    static void menu(MainActivity a, File f) {
-        String[] opts = {"📋 Copy", "✂️ Cut", "✏️ Rename",
-            "🗑️ Delete", "↗️ Share", "ℹ️ Details"};
-        new AlertDialog.Builder(a)
-            .setTitle(f.getName())
+    static void showImage(MainActivity a) {
+        LinearLayout root = new LinearLayout(a);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFF000000);
+        TextView title = new TextView(a);
+        title.setTextColor(0xFFFFFFFF);
+        title.setPadding(25, 20, 25, 20);
+        File f = images.get(imgPos);
+        title.setText((imgPos + 1) + "/" + images.size()
+            + "  " + f.getName());
+        root.addView(title);
+
+        ImageView img = new ImageView(a);
+        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        img.setImageBitmap(BitmapFactory.decodeFile(f.getPath()));
+        root.addView(img, new LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        a.setContentView(root);
+
+        final float[] xy = new float[2];
+        img.setOnTouchListener((v, e) -> {
+            if (e.getAction() == MotionEvent.ACTION_DOWN) {
+                xy[0] = e.getX(); xy[1] = e.getY();
+            }
+            if (e.getAction() == MotionEvent.ACTION_UP) {
+                float dx = e.getX() - xy[0];
+                float dy = e.getY() - xy[1];
+                if (dy < -150 && Math.abs(dy) > Math.abs(dx))
+                    open(a, a.current);
+                else if (dx < -100 && imgPos < images.size() - 1) {
+                    imgPos++; showImage(a);
+                } else if (dx > 100 && imgPos > 0) {
+                    imgPos--; showImage(a);
+                }
+            }
+            return true;
+        });
+    }
+
+    static void menu(MainActivity a, File f, String path) {
+        String[] opts = {"📋 Copy", "✂️ Cut", "🗑️ Delete", "📤 Share"};
+        new AlertDialog.Builder(a).setTitle(f.getName())
             .setItems(opts, (d, w) -> {
-                if (w == 0) CopyPasteTool.copy(a, f, false);
-                else if (w == 1) CopyPasteTool.copy(a, f, true);
-                else if (w == 2) FileOpsTool.rename(a, f);
-                else if (w == 3) FileOpsTool.delete(a, f);
-                else if (w == 4) ShareTool.share(a, f);
-                else FileOpsTool.details(a, f);
+                if (w == 0 || w == 1) {
+                    a.clipPath = f.getPath();
+                    a.clipCut = w == 1;
+                    a.pasteBtn.setVisibility(View.VISIBLE);
+                    a.toast(opts[w] + " " + f.getName());
+                } else if (w == 2) {
+                    delete(f);
+                    open(a, path);
+                } else {
+                    Intent i = new Intent(Intent.ACTION_SEND);
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_STREAM,
+                        Uri.fromFile(f));
+                    a.startActivity(Intent.createChooser(i, "Share"));
+                }
             }).show();
+    }
+
+    static void delete(File f) {
+        if (f.isDirectory()) {
+            File[] fs = f.listFiles();
+            if (fs != null) for (File c : fs) delete(c);
+        }
+        f.delete();
+    }
+
+    static void openOther(MainActivity a, File f) {
+        try {
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(Uri.fromFile(f), "*/*");
+            a.startActivity(i);
+        } catch (Exception e) {
+            a.toast("Open ஆகல மேதாவி 😁");
+        }
+    }
+
+    static String used() {
+        StatFs s = new StatFs("/storage/emulated/0");
+        long total = s.getTotalBytes();
+        long free = s.getAvailableBytes();
+        return ((total - free) * 100 / total) + "% USED  "
+            + size(total - free) + " / " + size(total);
+    }
+
+    static String items(File f) {
+        String[] s = f.list();
+        return (s == null ? 0 : s.length) + " items";
+    }
+
+    static String size(long b) {
+        if (b < 1024) return b + " B";
+        if (b < 1024 * 1024) return (b / 1024) + " kB";
+        if (b < 1024L * 1024 * 1024)
+            return String.format(Locale.US, "%.1f MB", b / 1048576.0);
+        return String.format(Locale.US, "%.1f GB", b / 1073741824.0);
+    }
+
+    static String ext(File f) {
+        String n = f.getName().toLowerCase();
+        int i = n.lastIndexOf('.');
+        return i < 0 ? "" : n.substring(i + 1);
+    }
+    static boolean isImage(File f) {
+        return Arrays.asList("jpg","jpeg","png","gif","webp","bmp")
+            .contains(ext(f));
+    }
+    static boolean isAudio(File f) {
+        return Arrays.asList("mp3","m4a","wav","ogg","flac")
+            .contains(ext(f));
+    }
+    static boolean isVideo(File f) {
+        return Arrays.asList("mp4","mkv","avi","mov","webm","3gp")
+            .contains(ext(f));
     }
 }
