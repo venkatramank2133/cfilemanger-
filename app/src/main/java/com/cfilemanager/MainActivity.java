@@ -125,9 +125,7 @@ public class MainActivity extends Activity {
             || n.endsWith(".log") || n.endsWith(".csv");
     }
 
-    String iconFor(File f) {
-        if (f.isDirectory()) return "📁";
-        String n = f.get
+    
     String iconFor(File f) {
         if (f.isDirectory()) return "📁";
         String n = f.getName().toLowerCase();
