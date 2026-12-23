@@ -33,7 +33,7 @@ public class MainActivity extends Activity {
         "🎵\nAudio", "🎬\nVideos",
         "📄\nDocuments", "📦\nApps",
         "🆕\nNew files", "🗑️\nRecycle Bin"
-         "🌐\nNetwork"
+         "🌐\nNetwork" "🎙️\nRecorder"
     };
 
     @Override
@@ -97,6 +97,8 @@ public class MainActivity extends Activity {
             CategoryTool.open(this, "document");
         else if (tile.contains("Network"))
             FtpTool.open(this);
+        else if (tile.contains("Recorder"))
+            RecorderTool.open(this);
         else toast(tile + " வரும் 😁");
         else if (tile.contains("Memory card"))
             UsbTool.open(this);
