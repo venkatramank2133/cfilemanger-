@@ -19,7 +19,7 @@ public class CopyPasteTool {
         File dst = new File(a.current, src.getName());
         if (dst.exists())
             dst = new File(a.current, "copy_" + src.getName());
-        final File dest = dst;
+        final File dest = dset;
         new Thread(() -> {
             boolean ok = copyFile(src, dst);
             if (ok && a.clipCut) deleteAll(src);
