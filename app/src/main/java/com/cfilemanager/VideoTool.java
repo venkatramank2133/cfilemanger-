@@ -1,9 +1,11 @@
 package com.cfilemanager;
 
+import android.content.pm.ActivityInfo;
+import android.view.Gravity;
 import android.widget.Button;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.MediaController;
-import android.widget.TextView;
 import android.widget.VideoView;
 import java.io.File;
 
@@ -15,33 +17,42 @@ public class VideoTool {
         path = p;
         if (a.player != null && a.player.isPlaying())
             a.player.pause();
+        a.setRequestedOrientation(
+            ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
 
-        LinearLayout root = new LinearLayout(a);
-        root.setOrientation(LinearLayout.VERTICAL);
-
-        LinearLayout top = new LinearLayout(a);
-        Button back = new Button(a);
-        back.setText("⬅");
-        back.setOnClickListener(v -> { stop(); a.recreate(); });
-        TextView title = new TextView(a);
-        title.setText(new File(p).getName());
-        title.setPadding(20, 25, 20, 25);
-        Button mic = new Button(a);
-        mic.setText("🎤");
-        mic.setOnClickListener(v -> VoiceTool.listen(a));
-        top.addView(back);
-        top.addView(title, new LinearLayout.LayoutParams(
-            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        top.addView(mic);
-        root.addView(top);
+        FrameLayout root = new FrameLayout(a);
+        root.setBackgroundColor(0xFF000000);
 
         vv = new VideoView(a);
         vv.setVideoPath(p);
         MediaController mc = new MediaController(a);
         mc.setAnchorView(vv);
         vv.setMediaController(mc);
-        root.addView(vv, new LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
+        root.addView(vv, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            Gravity.CENTER));
+
+        LinearLayout top = new LinearLayout(a);
+        Button back = new Button(a);
+        back.setText("⬅");
+        back.setOnClickListener(v -> {
+            stop();
+            a.setRequestedOrientation(
+                ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            a.recreate();
+        });
+        Button mic = new Button(a);
+        mic.setText("🎤");
+        mic.setOnClickListener(v -> VoiceTool.listen(a));
+        top.addView(back);
+        top.addView(new android.widget.TextView(a),
+            new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(mic);
+        root.addView(top, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP));
 
         LinearLayout bar = new LinearLayout(a);
         bar.addView(btn(a, "⏪1m", -60000));
@@ -53,7 +64,10 @@ public class VideoTool {
         bar.addView(btn(a, "10s⏩", 10000));
         bar.addView(btn(a, "1m⏩", 60000));
         bar.addView(btn(a, "5m⏩", 300000));
-        root.addView(bar);
+        root.addView(bar, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.WRAP_CONTENT,
+            Gravity.BOTTOM));
 
         a.setContentView(root);
         vv.start();
