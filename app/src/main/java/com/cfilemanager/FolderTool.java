@@ -2,6 +2,7 @@ package com.cfilemanager;
 
 import android.app.AlertDialog;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ArrayAdapter;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -40,8 +41,13 @@ public class FolderTool {
         title.setText(path);
         title.setTextSize(15);
         title.setPadding(20, 25, 20, 25);
+        Button mic = new Button(a);
+        mic.setText("🎤");
+        mic.setOnClickListener(v -> VoiceTool.listen(a));
         top.addView(back);
-        top.addView(title);
+        top.addView(title, new LinearLayout.LayoutParams(
+            0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        top.addView(mic);
         root.addView(top);
 
         List<String> names = new ArrayList<>();
@@ -61,6 +67,9 @@ public class FolderTool {
         root.addView(list, new LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT, 0, 1));
 
+        if (a.pasteBtn.getParent() != null)
+            ((ViewGroup) a.pasteBtn.getParent())
+                .removeView(a.pasteBtn);
         a.pasteBtn.setVisibility(
             a.clipPath == null ? View.GONE : View.VISIBLE);
         root.addView(a.pasteBtn);
