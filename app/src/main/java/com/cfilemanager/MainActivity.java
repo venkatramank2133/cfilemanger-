@@ -128,3 +128,60 @@ public class MainActivity extends Activity {
     String iconFor(File f) {
         if (f.isDirectory()) return "📁";
         String n = f.get
+    String iconFor(File f) {
+        if (f.isDirectory()) return "📁";
+        String n = f.getName().toLowerCase();
+        if (isAudio(n)) return "🎵";
+        if (isVideo(n)) return "🎬";
+        if (isImage(n)) return "🖼️";
+        if (n.endsWith(".pdf")) return "📕";
+        if (n.endsWith(".apk")) return "📦";
+        if (n.endsWith(".zip")) return "🗜️";
+        if (isText(n)) return "📝";
+        return "📄";
+    }
+
+    void openFile(File f) {
+        String path = f.getPath();
+        String name = f.getName();
+        String low = name.toLowerCase();
+        if (f.isDirectory()) FolderTool.open(this, path);
+        else if (isAudio(low)) playAudio(path, name);
+        else if (isVideo(low)) playVideo(path);
+        else if (isImage(low)) FolderTool.tap(this, f);
+        else if (low.endsWith(".pdf")) PdfTool.open(this, path);
+        else if (isText(low)) TextTool.open(this, path);
+        else if (low.endsWith(".apk")) ApkTool.install(this, path);
+        else if (low.endsWith(".zip")) toast("🗜️ " + name);
+        else toast(name);
+    }
+
+    void playAudio(String path, String name) {
+        AudioTool.play(this, path, name);
+    }
+
+    void playVideo(String path) {
+        VideoTool.play(this, path);
+    }
+
+    void toast(String s) {
+        Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    void sortFiles(List<File> files) {
+        Collections.sort(files, (x, y) -> {
+            if (x.isDirectory() != y.isDirectory())
+                return x.isDirectory() ? -1 : 1;
+            if (sortMode == 1)
+                return Long.compare(y.length(), x.length());
+            if (sortMode == 2)
+                return Long.compare(y.lastModified(),
+                    x.lastModified());
+            return x.getName().compareToIgnoreCase(y.getName());
+        });
+    }
+
+    String sortName() {
+        return sortMode == 0 ? "↕ Name"
+            : sortMode == 1 ? "↕ Size" : "↕ Date";
+    }
