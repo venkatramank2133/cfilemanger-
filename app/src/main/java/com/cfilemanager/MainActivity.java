@@ -33,7 +33,8 @@ public class MainActivity extends Activity {
         "🎵\nAudio", "🎬\nVideos",
         "📄\nDocuments", "📦\nApps",
         "🆕\nNew files", "🗑️\nRecycle Bin"
-         "🌐\nNetwork" "🎙️\nRecorder"
+        "🌐\nNetwork" "🎙️\nRecorder"
+        "📷\nCamera"
     };
 
     @Override
@@ -99,6 +100,8 @@ public class MainActivity extends Activity {
             FtpTool.open(this);
         else if (tile.contains("Recorder"))
             RecorderTool.open(this);
+        else if (tile.contains("Camera"))
+            CameraTool.open(this);
         else toast(tile + " வரும் 😁");
         else if (tile.contains("Memory card"))
             UsbTool.open(this);
@@ -123,6 +126,7 @@ public class MainActivity extends Activity {
     protected void onActivityResult(int req, int res, Intent d) {
         super.onActivityResult(req, res, d);
         UsbTool.result(this, req, res, d);
+        CameraTool.result(this, req, res);
     }
 
     @Override
