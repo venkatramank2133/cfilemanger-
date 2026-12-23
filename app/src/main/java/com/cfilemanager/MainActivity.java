@@ -95,6 +95,8 @@ public class MainActivity extends Activity {
         else if (tile.contains("Documents"))
             CategoryTool.open(this, "document");
         else toast(tile + " வரும் 😁");
+        else if (tile.contains("Memory card"))
+            UsbTool.open(this);
     }
 
     void openFolder(String path) {
@@ -111,6 +113,11 @@ public class MainActivity extends Activity {
 
     void toast(String s) {
         Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+        @Override
+    protected void onActivityResult(int req, int res, Intent d) {
+        super.onActivityResult(req, res, d);
+        UsbTool.result(this, req, res, d);
     }
 
     @Override
