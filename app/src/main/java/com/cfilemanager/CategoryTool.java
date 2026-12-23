@@ -17,6 +17,12 @@ public class CategoryTool {
     static List<File> shown = new ArrayList<>();
 
     public static void open(MainActivity a, String type) {
+        if (type.equals("image")) {
+            new Thread(() -> imageList = find("image")).start();
+            GalleryTool.open(a);
+            return;
+        }
+
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
 
