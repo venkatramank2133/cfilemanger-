@@ -185,3 +185,53 @@ public class MainActivity extends Activity {
         return sortMode == 0 ? "↕ Name"
             : sortMode == 1 ? "↕ Size" : "↕ Date";
     }
+
+    void showMenu(File f) {
+        String[] opts = {"✏️ Rename", "✂️ Cut", "📄 Copy",
+            "🗑️ Delete", "📤 Share", "🗜️ Zip",
+            "↗️ Open with", "🎭 Open as", "ℹ️ Properties"};
+        new AlertDialog.Builder(this)
+            .setTitle(f.getName())
+            .setItems(opts, (d, w) -> {
+                if (w == 0) FileOpsTool.rename(this, f);
+                else if (w == 1) setClip(f, true);
+                else if (w == 2) setClip(f, false);
+                else if (w == 3) FileOpsTool.delete(this, f);
+                else if (w == 4) ShareTool.share(this, f);
+                else if (w == 5) toast("🗜️ Zip வரும் 😁");
+                else if (w == 6) toast("↗️ Open with வரும் 😁");
+                else if (w == 7) toast("🎭 Open as வரும் 😁");
+                else if (w == 8) toast("ℹ️ " + f.getName());
+            }).show();
+    }
+
+    void setClip(File f, boolean cut) {
+        clipPath = f.getPath();
+        clipCut = cut;
+        if (pasteBtn != null)
+            pasteBtn.setVisibility(View.VISIBLE);
+        toast((cut ? "✂️ Cut: " : "📄 Copied: ") + f.getName());
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (current == null
+                || current.equals("/storage/emulated/0")) {
+            home();
+            return;
+        }
+        File parent = new File(current).getParentFile();
+        if (parent != null
+                && parent.getPath().startsWith("/storage"))
+            FolderTool.open(this, parent.getPath());
+        else home();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (pasteBtn != null)
+            pasteBtn.setVisibility(clipPath == null
+                ? View.GONE : View.VISIBLE);
+    }
+}
