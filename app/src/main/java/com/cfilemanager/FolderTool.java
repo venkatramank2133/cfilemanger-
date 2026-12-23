@@ -253,18 +253,18 @@ public class FolderTool {
     static boolean isAudio(File f) {
         return Arrays.asList("mp3","m4a","wav","ogg","flac")
             .contains(ext(f));
-    }
-    static boolean isVideo(File f) {
+        static boolean isVideo(File f) {
         return Arrays.asList("mp4","mkv","avi","mov","webm","3gp")
             .contains(ext(f));
-            static String icon(File f) {
+    }
+
+    static String icon(File f) {
         if (f.isDirectory()) return "📁";
         if (isImage(f)) return "🖼️";
         if (isAudio(f)) return "🎵";
         if (isVideo(f)) return "🎬";
         return "📄";
     }
-
     static void tap(MainActivity a, File f) {
         if (f.isDirectory()) open(a, f.getPath());
         else if (isImage(f)) {
