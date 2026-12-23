@@ -148,7 +148,7 @@ public class MainActivity extends Activity {
         else if (isVideo(low)) playVideo(path);
         else if (isImage(low)) FolderTool.tap(this, f);
         else if (low.endsWith(".pdf")) PdfTool.open(this, path);
-        else if (isText(low)) TextTool.open(this, path, name);
+        else if (low.endsWith(".zip")) toast("🗜️ " + name);
         else if (low.endsWith(".apk")) ApkTool.install(this, path);
         else if (low.endsWith(".zip")) FileOpsTool.unzip(this, f);
         else toast(name);
