@@ -63,15 +63,15 @@ public class MainActivity extends Activity {
             if (i + 1 < tiles.length)
                 row.addView(tile(tiles[i + 1]),
                     new LinearLayout.LayoutParams(0, 260, 1));
-            root.addView(row);
+                        root.addView(row,
+                new LinearLayout.LayoutParams(-1, 0, 1));
         }
         Button mic = new Button(this);
         mic.setText("🎤");
         mic.setTextSize(24);
         mic.setOnClickListener(v -> VoiceTool.listen(this));
         root.addView(mic);
-        sv.addView(root);
-        setContentView(sv);
+          setContentView(root);
     }
 
     Button tile(String[] t) {
