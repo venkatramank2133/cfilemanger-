@@ -1,7 +1,6 @@
 package com.cfilemanager;
 
 import android.content.Intent;
-import android.provider.Settings;
 
 public class MirrorTool {
 
@@ -12,7 +11,7 @@ public class MirrorTool {
         } catch (Exception e) {
             try {
                 a.startActivity(new Intent(
-                    Settings.ACTION_WIRELESS_DISPLAY_SETTINGS));
+                    "android.settings.WIFI_DISPLAY_SETTINGS"));
             } catch (Exception e2) {
                 a.toast("Cast இல்ல மேதாவி 😢");
             }
