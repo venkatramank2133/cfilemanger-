@@ -12,10 +12,14 @@ public class ShareTool {
     }
 
     static void share(MainActivity a, File f) {
-        Intent i = new Intent(Intent.ACTION_SEND);
-        i.setType("*/*");
-        i.putExtra(Intent.EXTRA_STREAM, uri(a, f));
-        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        a.startActivity(Intent.createChooser(i, "Share"));
+        try {
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("*/*");
+            i.putExtra(Intent.EXTRA_STREAM, uri(a, f));
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            a.startActivity(Intent.createChooser(i, "Share"));
+        } catch (Exception e) {
+            a.toast("Share ஆகல: " + e.getMessage());
+        }
     }
 }
