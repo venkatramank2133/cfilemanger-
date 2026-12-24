@@ -17,6 +17,10 @@ public class CategoryTool {
     static List<File> shown = new ArrayList<>();
 
     public static void open(MainActivity a, String type) {
+             if (type.equals("Images")) type = "image";
+        else if (type.equals("Videos")) type = "video";
+        else if (type.equals("Audio")) type = "audio";
+        else if (type.equals("Docs")) type = "document";
         if (type.equals("image")) {
             new Thread(() -> imageList = find("image")).start();
             GalleryTool.open(a);
