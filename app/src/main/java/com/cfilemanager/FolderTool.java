@@ -42,6 +42,11 @@ public class FolderTool {
         paste.setOnClickListener(v -> CopyPasteTool.paste(a));
         a.pasteBtn = paste;
         top.addView(paste);
+            Button plus = new Button(a);
+        plus.setText("➕");
+        plus.setOnClickListener(
+            v -> CopyPasteTool.create(a, path));
+        top.addView(plus);
         root.addView(top);
         ListView list = new ListView(a);
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
