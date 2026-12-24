@@ -56,20 +56,22 @@ public class FolderTool {
                 : x.isDirectory() ? -1 : 1);
             a.runOnUiThread(() -> {
                 title.setText(new File(path).getName() + " (" + files.size() + ")\n" + used());
-                list.setAdapter(adapter(a));
+              list.setAdapter(adapter(a));     
             });
         }).start();
                 list.setOnItemClickListener((p, v, pos, id) -> {
             if (SelectTool.active) {
                 SelectTool.toggle(files.get(pos));
-                list.setAdapter(adapter(a));
+                 ((BaseAdapter) list.getAdapter())
+                    .notifyDataSetChanged();
             } else tap(a, files.get(pos));
         });
         list.setOnItemLongClickListener((p, v, pos, id) -> {
             if (SelectTool.active) menu(a, files.get(pos), path);
             else {
                 SelectTool.start(files.get(pos));
-                list.setAdapter(adapter(a));
+                              ((BaseAdapter) list.getAdapter())
+                    .notifyDataSetChanged();
             }
             return true;
         });
