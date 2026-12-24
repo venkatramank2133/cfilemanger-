@@ -219,9 +219,14 @@ public class FolderTool {
             a.current = f.getParent();
             viewer(a, f);
         }
+        else if (isText(f)) TextTool.open(a, f.getPath());
         else if (isAudio(f)) a.playAudio(f.getPath(), f.getName());
         else if (isVideo(f)) a.playVideo(f.getPath());
         else openOther(a, f);
+            static boolean isText(File f) {
+        return Arrays.asList("txt","md","log","json",
+            "xml","html","css","js","java","csv")
+            .contains(ext(f));
     }
 
     static String icon(File f) {
