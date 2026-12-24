@@ -44,6 +44,8 @@ public class FolderTool {
         root.addView(top);
         ListView list = new ListView(a);
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
+        root.addView(SelectTool.makeBar(a,
+            () -> open(a, path)));
         a.setContentView(root);
         new Thread(() -> {
             File[] fs = new File(path).listFiles();
@@ -57,12 +59,20 @@ public class FolderTool {
                 list.setAdapter(adapter(a));
             });
         }).start();
-        list.setOnItemClickListener((p, v, pos, id) -> tap(a, files.get(pos)));
+                list.setOnItemClickListener((p, v, pos, id) -> {
+            if (SelectTool.active) {
+                SelectTool.toggle(files.get(pos));
+                list.setAdapter(adapter(a));
+            } else tap(a, files.get(pos));
+        });
         list.setOnItemLongClickListener((p, v, pos, id) -> {
-            menu(a, files.get(pos), path);
+            if (SelectTool.active) menu(a, files.get(pos), path);
+            else {
+                SelectTool.start(files.get(pos));
+                list.setAdapter(adapter(a));
+            }
             return true;
         });
-    }
 
     static BaseAdapter adapter(MainActivity a) {
         return new BaseAdapter() {
@@ -85,7 +95,8 @@ public class FolderTool {
                 mid.setOrientation(LinearLayout.VERTICAL);
                 mid.setPadding(25, 0, 0, 0);
                 TextView name = new TextView(a);
-                name.setText((i + 1) + ". " + f.getName());
+                 name.setText((SelectTool.has(f) ? "✅ " : "")
+                    + (i + 1) + ". " + f.getName());
                 name.setTextSize(16);
                 TextView sub = new TextView(a);
                 sub.setText(f.isDirectory() ? items(f) : size(f.length()));
