@@ -77,6 +77,7 @@ public class MainActivity extends Activity {
     Button tile(String[] t) {
         Button btn = new Button(this);
         btn.setText(t[0] + "\n" + t[1]);
+        btn.setAllCaps(false);
         btn.setTextSize(18);
         btn.setOnClickListener(v -> openTile(t[1]));
         return btn;
