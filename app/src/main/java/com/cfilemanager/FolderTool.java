@@ -73,7 +73,7 @@ public class FolderTool {
             }
             return true;
         });
-
+    }
     static BaseAdapter adapter(MainActivity a) {
         return new BaseAdapter() {
             public int getCount() { return files.size(); }
