@@ -147,25 +147,68 @@ public class FolderTool {
 
     static void menu(MainActivity a, File f) { menu(a, f, f.getParent()); }
 
-    static void menu(MainActivity a, File f, String path) {
-        String[] opts = {"📋 Copy", "✂️ Cut", "🗑️ Delete", "📤 Share"};
+        static void menu(MainActivity a, File f, String path) {
+        String[] opts = {"📋 Copy", "✂️ Move", "✏️ Rename",
+            "🗑️ Delete", "📤 Share", "🔖 Add Bookmark",
+            "🏠 Add to Home screen", "🗜️ Compress",
+            "↗️ Open with", "🎭 Open as", "ℹ️ Properties"};
         new AlertDialog.Builder(a).setTitle(f.getName())
             .setItems(opts, (d, w) -> {
                 if (w == 0 || w == 1) {
                     a.clipPath = f.getPath();
                     a.clipCut = w == 1;
-                    a.pasteBtn.setVisibility(View.VISIBLE);
+                    if (a.pasteBtn != null)
+                        a.pasteBtn.setVisibility(View.VISIBLE);
                     a.toast(opts[w] + " " + f.getName());
                 } else if (w == 2) {
+                    rename(a, f, path);
+                } else if (w == 3) {
                     delete(f);
                     open(a, path);
-                } else {
+                } else if (w == 4) {
                     Intent i = new Intent(Intent.ACTION_SEND);
                     i.setType("*/*");
-                    i.putExtra(Intent.EXTRA_STREAM, Uri.fromFile(f));
-                    a.startActivity(Intent.createChooser(i, "Share"));
+                    i.putExtra(Intent.EXTRA_STREAM,
+                        Uri.fromFile(f));
+                    a.startActivity(
+                        Intent.createChooser(i, "Share"));
+                } else if (w == 8 || w == 9) {
+                    openOther(a, f);
+                } else if (w == 10) {
+                    properties(a, f);
+                } else {
+                    a.toast(opts[w] + " வரும் 😁");
                 }
             }).show();
+    }
+
+    static void rename(MainActivity a, File f, String path) {
+        EditText et = new EditText(a);
+        et.setText(f.getName());
+        new AlertDialog.Builder(a).setTitle("✏️ Rename")
+            .setView(et)
+            .setPositiveButton("OK", (d, w) -> {
+                File to = new File(f.getParent(),
+                    et.getText().toString());
+                a.toast(f.renameTo(to) ? "✅ " + to.getName()
+                    : "Rename ஆகல 😁");
+                open(a, path);
+            })
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    static void properties(MainActivity a, File f) {
+        String msg = "📁 " + f.getPath()
+            + "\n📏 " + (f.isDirectory() ? items(f)
+                : size(f.length()))
+            + "\n📅 " + new SimpleDateFormat(
+                "MMM d, yyyy h:mm a", Locale.US)
+                .format(new Date(f.lastModified()));
+        new AlertDialog.Builder(a)
+            .setTitle("ℹ️ " + f.getName())
+            .setMessage(msg)
+            .setPositiveButton("OK", null).show();
+    }
     }
     
     static void tap(MainActivity a, File f) {
