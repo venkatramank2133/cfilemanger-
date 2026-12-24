@@ -16,11 +16,11 @@ public class CategoryTool {
     static List<File> docList = new ArrayList<>();
     static List<File> shown = new ArrayList<>();
 
-    public static void open(MainActivity a, String type) {
-             if (type.equals("Images")) type = "image";
-        else if (type.equals("Videos")) type = "video";
-        else if (type.equals("Audio")) type = "audio";
-        else if (type.equals("Docs")) type = "document";
+        public static void open(MainActivity a, String in) {
+         final String type = in.equals("Images") ? "image"
+            : in.equals("Videos") ? "video"
+            : in.equals("Audio") ? "audio"
+            : in.equals("Docs") ? "document" : in;
         if (type.equals("image")) {
             new Thread(() -> imageList = find("image")).start();
             GalleryTool.open(a);
