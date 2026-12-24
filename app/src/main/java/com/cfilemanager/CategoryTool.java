@@ -71,8 +71,7 @@ public class CategoryTool {
 
             a.runOnUiThread(() -> {
                 title.setText(type + " (" + found.size() + ")");
-                list.setAdapter(new ArrayAdapter<>(a,
-                    android.R.layout.simple_list_item_1, names));
+                list.setAdapter(new ThumbTool(a, shown));
                 list.setOnItemClickListener((p, v, pos, id) ->
                     FolderTool.tap(a, shown.get(pos)));
                 list.setOnItemLongClickListener((p, v, pos, id) -> {
