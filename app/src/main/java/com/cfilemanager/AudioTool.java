@@ -4,6 +4,8 @@ import android.media.MediaPlayer;
 import java.io.File;
 import android.widget.*;
 import android.os.Handler;
+import android.media.*;
+import java.nio.ByteBuffer;
 
 public class AudioTool {
 
@@ -100,6 +102,35 @@ public class AudioTool {
         });
         bs[3].setOnClickListener(v -> seekBy(a, 10000));
         bs[4].setOnClickListener(v -> next(a, 1));
+            TextView cutInfo = new TextView(a);
+        cutInfo.setText("✂️ Start: 0:00  End: full");
+        cutInfo.setPadding(0, 40, 0, 10);
+        root.addView(cutInfo);
+        LinearLayout crow = new LinearLayout(a);
+        String[] cbtns = {"✂️ Start இங்க",
+            "✂️ End இங்க", "✅ Cut பண்ணு"};
+        Button[] cs = new Button[3];
+        for (int i = 0; i < 3; i++) {
+            cs[i] = new Button(a);
+            cs[i].setText(cbtns[i]);
+            crow.addView(cs[i],
+                new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        root.addView(crow);
+        final int[] se = {0, -1};
+        cs[0].setOnClickListener(v -> {
+            se[0] = a.player.getCurrentPosition();
+            cutInfo.setText("✂️ Start: " + fmt(se[0])
+                + "  End: " + (se[1] < 0 ? "full"
+                : fmt(se[1])));
+        });
+        cs[1].setOnClickListener(v -> {
+            se[1] = a.player.getCurrentPosition();
+            cutInfo.setText("✂️ Start: " + fmt(se[0])
+                + "  End: " + fmt(se[1]));
+        });
+        cs[2].setOnClickListener(v ->
+            cut(a, p, se[0], se[1]));   
         a.setContentView(root);
         Handler h = new Handler();
         h.post(new Runnable() {
@@ -130,6 +161,59 @@ public class AudioTool {
         int s = ms / 1000;
         return (s / 60) + ":"
             + String.format("%02d", s % 60);
+            static void cut(MainActivity a, String p,
+            int startMs, int endMs) {
+        a.toast("✂️ Cutting...");
+        new Thread(() -> {
+            try {
+                MediaExtractor ex = new MediaExtractor();
+                ex.setDataSource(p);
+                int track = -1;
+                MediaFormat fmt = null;
+                for (int i = 0; i < ex.getTrackCount(); i++) {
+                    MediaFormat f = ex.getTrackFormat(i);
+                    if (f.getString(MediaFormat.KEY_MIME)
+                            .startsWith("audio/")) {
+                        track = i; fmt = f; break;
+                    }
+                }
+                ex.selectTrack(track);
+                String out = "/storage/emulated/0/Download/"
+                    + "cut_" + System.currentTimeMillis()
+                    + ".m4a";
+                MediaMuxer mux = new MediaMuxer(out,
+                    MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4);
+                int ot = mux.addTrack(fmt);
+                mux.start();
+                ex.seekTo(startMs * 1000L,
+                    MediaExtractor.SEEK_TO_CLOSEST_SYNC);
+                ByteBuffer buf = ByteBuffer.allocate(1024 * 1024);
+                MediaCodec.BufferInfo info =
+                    new MediaCodec.BufferInfo();
+                while (true) {
+                    int size = ex.readSampleData(buf, 0);
+                    if (size < 0) break;
+                    long t = ex.getSampleTime();
+                    if (endMs > 0 && t > endMs * 1000L) break;
+                    info.offset = 0;
+                    info.size = size;
+                    info.flags = ex.getSampleFlags();
+                    info.presentationTimeUs =
+                        t - startMs * 1000L;
+                    if (info.presentationTimeUs < 0)
+                        info.presentationTimeUs = 0;
+                    mux.writeSampleData(ot, buf, info);
+                    ex.advance();
+                }
+                mux.stop(); mux.release(); ex.release();
+                a.runOnUiThread(() ->
+                    a.toast("✅ Cut ஆச்சு: Download/" + out));
+            } catch (Exception e) {
+                a.runOnUiThread(() ->
+                    a.toast("Cut ஆகல மேதாவி 😢 " + e));
+            }
+        }).start();
+            }
     }
 } 
 
