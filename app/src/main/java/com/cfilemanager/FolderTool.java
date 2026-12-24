@@ -223,10 +223,7 @@ public class FolderTool {
         else if (isAudio(f)) a.playAudio(f.getPath(), f.getName());
         else if (isVideo(f)) a.playVideo(f.getPath());
         else openOther(a, f);
-            static boolean isText(File f) {
-        return Arrays.asList("txt","md","log","json",
-            "xml","html","css","js","java","csv")
-            .contains(ext(f));
+            
     }
 
     static String icon(File f) {
@@ -290,5 +287,10 @@ public class FolderTool {
     static boolean isVideo(File f) {
         return Arrays.asList("mp4","mkv","avi","mov","webm","3gp").contains(ext(f));
     }
+        static boolean isText(File f) {
+        return Arrays.asList("txt","md","log","json",
+            "xml","html","css","js","java","csv")
+            .contains(ext(f));
+        }
 }
     
