@@ -3,6 +3,7 @@ import android.app.AlertDialog;
 import android.content.Intent;
 import android.graphics.*;
 import android.net.Uri;
+import android.media.MediaMetadataRetriever;
 import android.os.StatFs;
 import android.view.*;
 import android.widget.*;
@@ -85,14 +86,24 @@ public class FolderTool {
                 File f = files.get(i);
                 LinearLayout row = new LinearLayout(a);
                 row.setPadding(20, 15, 20, 15);
-                ImageView icon = new ImageView(a);
-                icon.setLayoutParams(new LinearLayout.LayoutParams(110, 110));
-                icon.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                if (isImage(f)) thumb(a, f, icon);
-                else icon.setImageResource(f.isDirectory()
-                    ? android.R.drawable.ic_dialog_dialer
-                    : android.R.drawable.ic_dialog_info);
-                row.addView(icon);
+                                if (isImage(f) || isVideo(f)) {
+                    ImageView icon = new ImageView(a);
+                    icon.setLayoutParams(
+                        new LinearLayout.LayoutParams(110, 110));
+                    icon.setScaleType(
+                        ImageView.ScaleType.CENTER_CROP);
+                    if (isImage(f)) thumb(a, f, icon);
+                    else vthumb(a, f, icon);
+                    row.addView(icon);
+                } else {
+                    TextView icon = new TextView(a);
+                    icon.setLayoutParams(
+                        new LinearLayout.LayoutParams(110, 110));
+                    icon.setGravity(android.view.Gravity.CENTER);
+                    icon.setTextSize(34);
+                    icon.setText(icon(f));
+                    row.addView(icon);
+                }
                 LinearLayout mid = new LinearLayout(a);
                 mid.setOrientation(LinearLayout.VERTICAL);
                 mid.setPadding(25, 0, 0, 0);
@@ -136,7 +147,28 @@ public class FolderTool {
         imgPos = images.indexOf(start);
         showImage(a);
     }
-
+        static void vthumb(MainActivity a, File f,
+            ImageView icon) {
+        Bitmap b = cache.get(f.getPath());
+        if (b != null) { icon.setImageBitmap(b); return; }
+        icon.setImageResource(
+            android.R.drawable.ic_media_play);
+        new Thread(() -> {
+            try {
+                MediaMetadataRetriever r =
+                    new MediaMetadataRetriever();
+                r.setDataSource(f.getPath());
+                Bitmap bmp = r.getFrameAtTime(1000000);
+                r.release();
+                if (bmp != null) {
+                    cache.put(f.getPath(), bmp);
+                    a.runOnUiThread(
+                        () -> icon.setImageBitmap(bmp));
+                }
+            } catch (Exception e) {}
+        }).start();
+        }
+    
     static void showImage(MainActivity a) {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
