@@ -61,6 +61,7 @@ public class AudioTool {
         }
         File f = CategoryTool.audioList.get(j);
         play(a, f.getPath(), f.getName());
+    }
             public static void open(MainActivity a,
             String p, String name) {
         play(a, p, name);
@@ -161,6 +162,7 @@ public class AudioTool {
         int s = ms / 1000;
         return (s / 60) + ":"
             + String.format("%02d", s % 60);
+         } 
             static void cut(MainActivity a, String p,
             int startMs, int endMs) {
         a.toast("✂️ Cutting...");
