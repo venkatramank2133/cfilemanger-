@@ -44,3 +44,36 @@ public class ThumbTool extends BaseAdapter {
         load(img, f);
         return row;
     }
+
+    void load(ImageView img, File f) {
+        String n = f.getName().toLowerCase();
+        boolean video = n.endsWith(".mp4")
+            || n.endsWith(".mkv") || n.endsWith(".3gp")
+            || n.endsWith(".webm") || n.endsWith(".avi")
+            || n.endsWith(".mov");
+        boolean image = n.endsWith(".jpg")
+            || n.endsWith(".jpeg") || n.endsWith(".png")
+            || n.endsWith(".webp") || n.endsWith(".gif");
+        if (!video && !image) return;
+        new Thread(() -> {
+            Bitmap b = null;
+            try {
+                if (video) b = ThumbnailUtils
+                    .createVideoThumbnail(f.getPath(),
+                        MediaStore.Images.Thumbnails.MINI_KIND);
+                else {
+                    BitmapFactory.Options o =
+                        new BitmapFactory.Options();
+                    o.inSampleSize = 8;
+                    b = BitmapFactory.decodeFile(
+                        f.getPath(), o);
+                }
+            } catch (Exception e) { }
+            if (b != null) {
+                Bitmap thumb = b;
+                a.runOnUiThread(() ->
+                    img.setImageBitmap(thumb));
+            }
+        }).start();
+    }
+}
