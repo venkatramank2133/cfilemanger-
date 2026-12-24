@@ -6,6 +6,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.net.Uri;
 import android.provider.MediaStore;
+import android.util.LruCache;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
@@ -22,12 +23,18 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class GalleryTool {
     static Map<String, List<String>> albums =
         new LinkedHashMap<>();
     static List<String> photos = new ArrayList<>();
     static int index = 0;
+    static LruCache<String, Bitmap> cache =
+        new LruCache<>(40 * 1024 * 1024);
+    static ExecutorService pool =
+        Executors.newFixedThreadPool(4);
 
     public static void open(MainActivity a) {
         albums.clear();
@@ -53,6 +60,26 @@ public class GalleryTool {
         showAlbums(a);
     }
 
+    static void load(MainActivity a, ImageView iv,
+            String path, int size) {
+        iv.setTag(path);
+        Bitmap hit = cache.get(path + size);
+        if (hit != null) {
+            iv.setImageBitmap(hit);
+            return;
+        }
+        iv.setImageBitmap(null);
+        pool.execute(() -> {
+            Bitmap b = thumb(path, size);
+            if (b == null) return;
+            cache.put(path + size, b);
+            a.runOnUiThread(() -> {
+                if (path.equals(iv.getTag()))
+                    iv.setImageBitmap(b);
+            });
+        });
+    }
+
     static void showAlbums(MainActivity a) {
         List<String> names =
             new ArrayList<>(albums.keySet());
@@ -67,18 +94,32 @@ public class GalleryTool {
             public View getView(int i, View v, ViewGroup p) {
                 String name = names.get(i);
                 List<String> list = albums.get(name);
-                LinearLayout cell = new LinearLayout(a);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setPadding(6, 6, 6, 6);
-                ImageView iv = new ImageView(a);
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                iv.setImageBitmap(thumb(list.get(0), 300));
-                cell.addView(iv, new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, 320));
-                TextView tv = new TextView(a);
+                LinearLayout cell;
+                ImageView iv;
+                TextView tv;
+                if (v == null) {
+                    cell = new LinearLayout(a);
+                    cell.setOrientation(LinearLayout.VERTICAL);
+                    cell.setPadding(6, 6, 6, 6);
+                    iv = new ImageView(a);
+                    iv.setScaleType(
+                        ImageView.ScaleType.CENTER_CROP);
+                    cell.addView(iv,
+                        new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        320));
+                    tv = new TextView(a);
+                    tv.setGravity(Gravity.CENTER);
+                    cell.addView(tv);
+                    cell.setTag(new Object[]{iv, tv});
+                } else {
+                    cell = (LinearLayout) v;
+                    Object[] t = (Object[]) cell.getTag();
+                    iv = (ImageView) t[0];
+                    tv = (TextView) t[1];
+                }
+                load(a, iv, list.get(0), 300);
                 tv.setText(name + " (" + list.size() + ")");
-                tv.setGravity(Gravity.CENTER);
-                cell.addView(tv);
                 return cell;
             }
         });
@@ -101,19 +142,33 @@ public class GalleryTool {
             public Object getItem(int i) { return photos.get(i); }
             public long getItemId(int i) { return i; }
             public View getView(int i, View v, ViewGroup p) {
-                FrameLayout cell = new FrameLayout(a);
-                cell.setPadding(3, 3, 3, 3);
-                ImageView iv = new ImageView(a);
-                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
-                iv.setImageBitmap(thumb(photos.get(i), 200));
-                cell.addView(iv, new FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT, 240));
-                TextView num = new TextView(a);
+                FrameLayout cell;
+                ImageView iv;
+                TextView num;
+                if (v == null) {
+                    cell = new FrameLayout(a);
+                    cell.setPadding(3, 3, 3, 3);
+                    iv = new ImageView(a);
+                    iv.setScaleType(
+                        ImageView.ScaleType.CENTER_CROP);
+                    cell.addView(iv,
+                        new FrameLayout.LayoutParams(
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        240));
+                    num = new TextView(a);
+                    num.setTextColor(Color.WHITE);
+                    num.setBackgroundColor(0x88000000);
+                    num.setPadding(8, 2, 8, 2);
+                    cell.addView(num);
+                    cell.setTag(new Object[]{iv, num});
+                } else {
+                    cell = (FrameLayout) v;
+                    Object[] t = (Object[]) cell.getTag();
+                    iv = (ImageView) t[0];
+                    num = (TextView) t[1];
+                }
+                load(a, iv, photos.get(i), 200);
                 num.setText(String.valueOf(i + 1));
-                num.setTextColor(Color.WHITE);
-                num.setBackgroundColor(0x88000000);
-                num.setPadding(8, 2, 8, 2);
-                cell.addView(num);
                 return cell;
             }
         });
@@ -130,11 +185,10 @@ public class GalleryTool {
         root.setBackgroundColor(Color.BLACK);
         ImageView iv = new ImageView(a);
         iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        iv.setImageBitmap(thumb(photos.get(index), 1600));
+        load(a, iv, photos.get(index), 1600);
         root.addView(iv, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.MATCH_PARENT));
-
         float[] down = new float[2];
         iv.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
@@ -157,7 +211,6 @@ public class GalleryTool {
             }
             return true;
         });
-
         LinearLayout top = new LinearLayout(a);
         top.setBackgroundColor(0x66000000);
         top.addView(tbtn(a, "←", v -> showGrid(a, title)));
@@ -173,7 +226,6 @@ public class GalleryTool {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.TOP));
-
         LinearLayout bar = new LinearLayout(a);
         bar.setBackgroundColor(0x66000000);
         bar.addView(tbtn(a, "⬅ PREV", v -> {
@@ -227,14 +279,19 @@ public class GalleryTool {
     }
 
     static Bitmap thumb(String path, int size) {
-        BitmapFactory.Options o = new BitmapFactory.Options();
-        o.inJustDecodeBounds = true;
-        BitmapFactory.decodeFile(path, o);
-        int scale = 1;
-        while (o.outWidth / scale > size
-            || o.outHeight / scale > size) scale *= 2;
-        o.inJustDecodeBounds = false;
-        o.inSampleSize = scale;
-        return BitmapFactory.decodeFile(path, o);
+        try {
+            BitmapFactory.Options o =
+                new BitmapFactory.Options();
+            o.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(path, o);
+            int scale = 1;
+            while (o.outWidth / scale > size
+                || o.outHeight / scale > size) scale *= 2;
+            o.inJustDecodeBounds = false;
+            o.inSampleSize = scale;
+            return BitmapFactory.decodeFile(path, o);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }
