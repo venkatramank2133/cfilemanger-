@@ -209,7 +209,6 @@ public class FolderTool {
             .setMessage(msg)
             .setPositiveButton("OK", null).show();
     }
-    }
     
     static void tap(MainActivity a, File f) {
         if (f.isDirectory()) open(a, f.getPath());
