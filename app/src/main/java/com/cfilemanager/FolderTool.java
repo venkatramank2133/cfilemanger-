@@ -173,12 +173,7 @@ public class FolderTool {
                     delete(f);
                     open(a, path);
                 } else if (w == 4) {
-                    Intent i = new Intent(Intent.ACTION_SEND);
-                    i.setType("*/*");
-                    i.putExtra(Intent.EXTRA_STREAM,
-                        Uri.fromFile(f));
-                    a.startActivity(
-                        Intent.createChooser(i, "Share"));
+                    ShareTool.share(a, f);
                 } else if (w == 8 || w == 9) {
                     openOther(a, f);
                 } else if (w == 10) {
