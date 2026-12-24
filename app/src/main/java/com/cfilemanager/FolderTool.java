@@ -267,7 +267,7 @@ public class FolderTool {
             viewer(a, f);
         }
         else if (isText(f)) TextTool.open(a, f.getPath());
-        else if (isAudio(f)) a.playAudio(f.getPath(), f.getName());
+        else if (isAudio(f)) AudioTool.open(a, f.getPath(), f.getName());
         else if (isVideo(f)) a.playVideo(f.getPath());
         else openOther(a, f);
             
