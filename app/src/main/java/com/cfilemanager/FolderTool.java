@@ -34,6 +34,13 @@ public class FolderTool {
         title.setPadding(20, 15, 20, 15);
         top.addView(back);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
+                Button paste = new Button(a);
+        paste.setText("📋 Paste");
+        paste.setVisibility(a.clipPath == null
+            ? View.GONE : View.VISIBLE);
+        paste.setOnClickListener(v -> CopyPasteTool.paste(a));
+        a.pasteBtn = paste;
+        top.addView(paste);
         root.addView(top);
         ListView list = new ListView(a);
         root.addView(list, new LinearLayout.LayoutParams(-1, 0, 1));
