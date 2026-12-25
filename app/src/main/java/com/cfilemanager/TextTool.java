@@ -62,6 +62,8 @@ public class TextTool {
         root.addView(findRow);
 
         ScrollView sv = new ScrollView(a);
+        HorizontalScrollView hsv =
+            new HorizontalScrollView(a);
         LinearLayout editRow = new LinearLayout(a);
         TextView nums = new TextView(a);
         nums.setTextSize(14);
@@ -76,10 +78,14 @@ public class TextTool {
         edit.setGravity(Gravity.TOP);
         edit.setPadding(15, 20, 15, 20);
         edit.setBackgroundColor(Color.TRANSPARENT);
+        edit.setHorizontallyScrolling(true);
+        edit.setSingleLine(false);
+        edit.setMinWidth(5000);
         editRow.addView(nums);
         editRow.addView(edit,
-            new LinearLayout.LayoutParams(0, -2, 1));
-        sv.addView(editRow);
+            new LinearLayout.LayoutParams(-2, -2));
+        hsv.addView(editRow);
+        sv.addView(hsv);
         root.addView(sv,
             new LinearLayout.LayoutParams(-1, 0, 1));
         curEdit = edit;
