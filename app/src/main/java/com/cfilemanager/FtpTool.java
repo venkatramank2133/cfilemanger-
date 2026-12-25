@@ -159,8 +159,8 @@ public class FtpTool {
                 public void onDiscoveryStarted(String t) {}
                 public void onDiscoveryStopped(String t) {}
                 public void onStartDiscoveryFailed(String t, int e) {}
-                public void onStopDiscoveryFailed(String t,
-                              public void onServiceLost(NsdServiceInfo i) {}
+                public void onStopDiscoveryFailed(String t, int e) {}
+                public void onServiceLost(NsdServiceInfo i) {}
                 public void onServiceFound(NsdServiceInfo i) {
                     if (i.getServiceName().equals(Build.MODEL)) return;
                     nsd.resolveService(i, new NsdManager.ResolveListener() {
@@ -339,3 +339,77 @@ public class FtpTool {
             a.setContentView(root);
         });
     }
+                    case "LIST": case "NLST": {
+                        out.println("150 Opening");
+                        Socket d = pasv.accept();
+                        PrintWriter dw = new PrintWriter(
+                            d.getOutputStream(), true);
+                        File[] fs = new File(cwd).listFiles();
+                        if (fs != null) for (File f : fs) {
+                            if (!showHidden
+                                && f.getName().startsWith("."))
+                                continue;
+                            dw.println(listLine(f));
+                        }
+                        dw.close(); d.close();
+                        out.println("226 Done");
+                        break;
+                    }
+                    case "RETR": {
+                        File f = new File(cwd, arg);
+                        if (!f.isFile()) {
+                            out.println("550 No file"); break;
+                        }
+                        out.println("150 Opening");
+                        Socket d = pasv.accept();
+                        try (InputStream fi =
+                                new FileInputStream(f)) {
+                            fi.transferTo(d.getOutputStream());
+                        }
+                        d.close(); out.println("226 Done");
+                        break;
+                    }
+                    case "STOR": {
+                        out.println("150 Opening");
+                        Socket d = pasv.accept();
+                        try (OutputStream fo = new FileOutputStream(
+                                new File(cwd, arg))) {
+                            d.getInputStream().transferTo(fo);
+                        }
+                        d.close(); out.println("226 Done");
+                        break;
+                    }
+                    case "SIZE": {
+                        File f = new File(cwd, arg);
+                        out.println(f.isFile()
+                            ? "213 " + f.length() : "550 No");
+                        break;
+                    }
+                    case "DELE":
+                        out.println(new File(cwd, arg).delete()
+                            ? "250 Deleted" : "550 No");
+                        break;
+                    case "QUIT":
+                        out.println("221 Bye");
+                        s.close(); return;
+                    default:
+                        out.println("502 Not done yet");
+                }
+            }
+        } catch (Exception e) {}
+    }
+
+    static String rel(String cwd) {
+        String r = cwd.replace("/storage/emulated/0", "");
+        return r.isEmpty() ? "/" : r;
+    }
+
+    static String listLine(File f) {
+        String date = new SimpleDateFormat(
+            "MMM dd HH:mm", Locale.US)
+            .format(new Date(f.lastModified()));
+        return (f.isDirectory() ? "drwxr-xr-x" : "-rw-r--r--")
+            + " 1 owner group " + f.length()
+            + " " + date + " " + f.getName();
+    }
+}
