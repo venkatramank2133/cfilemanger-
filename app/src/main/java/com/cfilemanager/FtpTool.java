@@ -247,8 +247,9 @@ public class FtpTool {
             root.setOrientation(LinearLayout.VERTICAL); root.setPadding(30,30,30,30);
             TextView t = new TextView(a); t.setTextSize(22);
             t.setText("📥 " + host + path); root.addView(t);
-            ScrollView sv = new ScrollView(a); LinearLayout ll = new LinearLayout(a);
-            ll.setOrientation(LinearLayout.VERTICAL); sv.addView(ll); root.addView(sv);
+                        ScrollView sv = new ScrollView(a); LinearLayout ll = new LinearLayout(a);
+            ll.setOrientation(LinearLayout.VERTICAL); sv.addView(ll);
+            root.addView(sv, new LinearLayout.LayoutParams(-1, 0, 1));
             for (int i = 0; i < items.size(); i++) {
                 final String name = items.get(i); final boolean dir = dirs.get(i);
                 Button b = new Button(a);
