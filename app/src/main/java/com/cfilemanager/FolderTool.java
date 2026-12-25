@@ -39,7 +39,7 @@ public class FolderTool {
         paste.setText("📋 Paste");
         paste.setVisibility(a.clipPath == null
             ? View.GONE : View.VISIBLE);
-        paste.setOnClickListener(v -> CopyPasteTool.paste(a));
+        paste.setOnClickListener(v -> SelectTool.paste(a));
         a.pasteBtn = paste;
         top.addView(paste);
         Button plus = new Button(a);
