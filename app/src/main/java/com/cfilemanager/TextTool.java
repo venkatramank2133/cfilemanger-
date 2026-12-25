@@ -8,6 +8,9 @@ import java.io.*;
 
 public class TextTool {
 
+    static EditText curEdit = null;
+    static String curPath = null;
+
     static void open(MainActivity a, String path) {
         String text = "";
         try {
@@ -79,6 +82,8 @@ public class TextTool {
         sv.addView(editRow);
         root.addView(sv,
             new LinearLayout.LayoutParams(-1, 0, 1));
+        curEdit = edit;
+        curPath = path;
         a.setContentView(root);
 
         Runnable updateNums = () -> {
@@ -108,17 +113,7 @@ public class TextTool {
                 findRow.getVisibility() == View.GONE
                     ? View.VISIBLE : View.GONE));
 
-        save.setOnClickListener(v -> {
-            try {
-                OutputStreamWriter wr = new OutputStreamWriter(
-                    new FileOutputStream(path), "UTF-8");
-                wr.write(edit.getText().toString());
-                wr.close();
-                a.toast("💾 Save ஆச்சு மேதாவி");
-            } catch (Exception e) {
-                a.toast("Save fail மேதாவி 😢");
-            }
-        });
+        save.setOnClickListener(v -> save(a));
 
         next.setOnClickListener(v ->
             findNext(a, edit, findIn.getText().toString()));
@@ -149,6 +144,30 @@ public class TextTool {
                 repIn.getText().toString()));
             a.toast("✅ " + count + " replace ஆச்சு மேதாவி");
         });
+    }
+
+    static boolean openNow() {
+        return curEdit != null && curEdit.isShown();
+    }
+
+    static void addText(String s) {
+        if (curEdit == null) return;
+        int pos = Math.max(curEdit.getSelectionStart(), 0);
+        curEdit.getText().insert(pos, s + " ");
+        curEdit.setSelection(pos + s.length() + 1);
+    }
+
+    static void save(MainActivity a) {
+        if (curEdit == null || curPath == null) return;
+        try {
+            OutputStreamWriter wr = new OutputStreamWriter(
+                new FileOutputStream(curPath), "UTF-8");
+            wr.write(curEdit.getText().toString());
+            wr.close();
+            a.toast("💾 Save ஆச்சு மேதாவி");
+        } catch (Exception e) {
+            a.toast("Save fail மேதாவி 😢");
+        }
     }
 
     static void findNext(MainActivity a,
