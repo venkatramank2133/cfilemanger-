@@ -48,12 +48,12 @@ public class MainActivity extends Activity {
         pasteBtn.setOnClickListener(v -> CopyPasteTool.paste(this));
         root.addView(pasteBtn);
         String[][] tiles = {
-            {"🖼️", "Images"}, {"🎬", "Videos"},
+            {"🖼️", "Images"}, #{"🎬", "Videos"},
             {"🎵", "Audio"}, {"📕", "Docs"},
             {"📦", "Apps"}, {"📱", "Main storage"},
             {"💾", "Memory card"}, {"🌐", "Network"},
             {"🎙️", "Recorder"}, {"📷", "Camera"},
-            {"💿", "Shared storage"}, {"🪞", "Mirror"}
+            {"💿", "Shared storage"}, {"🪞", "Mirror"}#
         };
         for (int i = 0; i < tiles.length; i += 2) {
             LinearLayout row = new LinearLayout(this);
@@ -65,7 +65,7 @@ public class MainActivity extends Activity {
             root.addView(row,
                 new LinearLayout.LayoutParams(-1, 0, 1));
         }
-        Button mic = new Button(this);
+     #   Button mic = new Button(this);
         mic.setText("🎤");
         mic.setTextSize(24);
         mic.setOnClickListener(v -> VoiceTool.listen(this));
@@ -82,7 +82,7 @@ public class MainActivity extends Activity {
         return btn;
     }
 
-    void openTile(String name) {
+  #  void openTile(String name) {
         if (name.equals("Main storage"))
             FolderTool.open(this, "/storage/emulated/0");
         else if (name.equals("Memory card")) UsbTool.open(this);
@@ -111,7 +111,7 @@ public class MainActivity extends Activity {
             || n.endsWith(".avi") || n.endsWith(".mov");
     }
 
-    boolean isImage(String n) {
+  #  boolean isImage(String n) {
         return n.endsWith(".jpg") || n.endsWith(".jpeg")
             || n.endsWith(".png") || n.endsWith(".gif")
             || n.endsWith(".webp") || n.endsWith(".bmp");
@@ -128,7 +128,7 @@ public class MainActivity extends Activity {
             || n.endsWith(".log") || n.endsWith(".csv");
     }
 
-    String iconFor(File f) {
+  #  String iconFor(File f) {
         if (f.isDirectory()) return "📁";
         String n = f.getName().toLowerCase();
         if (isAudio(n)) return "🎵";
@@ -188,7 +188,7 @@ public class MainActivity extends Activity {
             : sortMode == 1 ? "↕ Size" : "↕ Date";
     }
 
-    void showMenu(File f) {
+   # void showMenu(File f) {
         String[] opts = {"✏️ Rename", "✂️ Cut", "📄 Copy",
             "🗑️ Delete", "📤 Share", "🗜️ Zip",
             "↗️ Open with", "🎭 Open as", "ℹ️ Properties"};
@@ -207,7 +207,7 @@ public class MainActivity extends Activity {
             }).show();
     }
 
-    void setClip(File f, boolean cut) {
+  #  void setClip(File f, boolean cut) {
         clipPath = f.getPath();
         clipCut = cut;
         if (pasteBtn != null)
