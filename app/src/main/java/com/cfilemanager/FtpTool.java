@@ -19,6 +19,9 @@ public class FtpTool {
  new ArrayList<>();
  ArrayList<Boolean> dirs=
  new ArrayList<>();
+ static String clipName=null;
+ static String clipDir="/";
+ static String clipIp="",clipPass="";
 
  static void open(Activity a){
   new FtpTool(a);
@@ -49,7 +52,25 @@ public class FtpTool {
   con.setOnClickListener(v->connect());
   list=new ListView(act);
   list.setOnItemClickListener(
-  (p,v,i,id)->clickItem(i));
+  (p,v,i,id)->{
+   Toast.makeText(act,
+   "Copy: "+names.get(i),0).show();
+   clickItem(i);
+  });
+  list.setOnItemLongClickListener(
+  (p,v,i,id)->{
+   if(dirs.get(i)){clickItem(i);
+    return true;}
+   clipName=names.get(i);
+   clipDir=cpath;
+   clipIp=ipBox.getText()
+   .toString().trim();
+   clipPass=passBox.getText()
+   .toString().trim();
+   Toast.makeText(act,
+   "Copied: "+clipName,1).show();
+   return true;
+  });
   l.addView(tv);l.addView(start);
   l.addView(ipBox);l.addView(passBox);
   l.addView(con);l.addView(list);
@@ -153,9 +174,15 @@ public class FtpTool {
        cwd="/storage";
        out.println("250 OK");break;
       }
+      String rp=arg;
+      if(rp.startsWith("/device"))
+       rp="/storage/emulated/0"
+       +rp.substring(7);
+      else if(rp.startsWith("/sdcard")
+      &&sdPath()!=null)
+       rp=sdPath()+rp.substring(7);
       File f=arg.startsWith("/")?
-      new File("/storage"+arg):
-      new File(cwd,arg);
+      new File(rp):new File(cwd,arg);
       if(f.isDirectory()){
        cwd=f.getCanonicalPath();
        out.println("250 OK");
@@ -366,6 +393,60 @@ public class FtpTool {
     fo.close();d.close();resp();
     ui("Copied to Download:\n"+name);
    }catch(Exception e){ui("Error: "+e);}
+  }).start();
+ }
+ static void pasteTo(Activity act,
+ String dest,Runnable done){
+  if(clipName==null){
+   Toast.makeText(act,
+   "First Copy in FTP",0).show();
+   return;
+  }
+  Toast.makeText(act,
+  "Pasting "+clipName,0).show();
+  new Thread(()->{
+   try{
+    Socket s=new Socket(clipIp,2121);
+    BufferedReader in=new BufferedReader(
+    new InputStreamReader(
+    s.getInputStream()));
+    PrintWriter out=new PrintWriter(
+    s.getOutputStream(),true);
+    in.readLine();
+    out.println("USER anonymous");
+    in.readLine();
+    out.println("PASS "+clipPass);
+    in.readLine();
+    out.println("TYPE I");in.readLine();
+    out.println("CWD "+clipDir);
+    in.readLine();
+    out.println("PASV");
+    String r=in.readLine();
+    String n=r.substring(
+    r.indexOf('(')+1,r.indexOf(')'));
+    String[] a=n.split(",");
+    int p=Integer.parseInt(a[4])*256
+    +Integer.parseInt(a[5]);
+    Socket d=new Socket(clipIp,p);
+    out.println("RETR "+clipName);
+    in.readLine();
+    File df=new File(dest,clipName);
+    if(df.exists())
+     df=new File(dest,"copy_"+clipName);
+    FileOutputStream fo=
+    new FileOutputStream(df);
+    d.getInputStream().transferTo(fo);
+    fo.close();d.close();s.close();
+    act.runOnUiThread(()->{
+     Toast.makeText(act,
+     "Pasted: "+clipName,1).show();
+     if(done!=null)done.run();
+    });
+   }catch(Exception e){
+    act.runOnUiThread(()->
+    Toast.makeText(act,
+    "Paste Error: "+e,1).show());
+   }
   }).start();
  }
 }
