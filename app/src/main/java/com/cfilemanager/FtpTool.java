@@ -9,9 +9,10 @@ import java.util.*;
 public class FtpTool {
  Activity act; TextView tv;
  EditText ipBox,passBox;
- ListView list; boolean run=false;
- ServerSocket server;
- String pass="123456";
+ ListView list;
+ static boolean run=false;
+ static ServerSocket server;
+ static String pass="123456";
  Socket cs; BufferedReader cin;
  PrintWriter cout; String cpath="/";
  ArrayList<String> names=
@@ -29,7 +30,10 @@ public class FtpTool {
   l.setPadding(30,30,30,30);
   tv=new TextView(act);
   tv.setTextSize(17);
-  tv.setText("FTP Share");
+  tv.setText(run?
+  "FTP RUNNING\nIP: "+ip()
+  +"\nPort: 2121\nPassword: "+pass
+  :"FTP Share");
   Button start=new Button(act);
   start.setText("START FTP");
   start.setOnClickListener(v->{
@@ -71,6 +75,15 @@ public class FtpTool {
   }catch(Exception x){}
   return "0.0.0.0";
  }
+ String sdPath(){
+  try{
+   File[] d=act.getExternalFilesDirs(null);
+   if(d.length>1&&d[1]!=null)
+    return d[1].getAbsolutePath()
+    .split("/Android")[0];
+  }catch(Exception e){}
+  return null;
+ }
  void startFtp(){
   run=true;
   new Thread(()->{
@@ -84,7 +97,8 @@ public class FtpTool {
      Socket s=server.accept();
      new Thread(()->handle(s)).start();
     }
-   }catch(Exception e){ui("Error: "+e);}
+   }catch(Exception e){
+    run=false;ui("Error: "+e);}
   }).start();
  }
  void handle(Socket s){
@@ -122,6 +136,23 @@ public class FtpTool {
       out.println("257 \""+rel(cwd)+"\"");
       break;
      case "CWD":
+      if(arg.equals("device")
+      ||arg.equals("/device")){
+       cwd="/storage/emulated/0";
+       out.println("250 OK");break;
+      }
+      if(arg.equals("sdcard")
+      ||arg.equals("/sdcard")){
+       String sd=sdPath();
+       if(sd!=null){cwd=sd;
+        out.println("250 OK");
+       }else out.println("550 No SD");
+       break;
+      }
+      if(arg.equals("/")){
+       cwd="/storage";
+       out.println("250 OK");break;
+      }
       File f=arg.startsWith("/")?
       new File("/storage"+arg):
       new File(cwd,arg);
@@ -131,7 +162,10 @@ public class FtpTool {
       }else out.println("550 No");
       break;
      case "CDUP":
-      cwd=new File(cwd).getParent();
+      if(cwd.equals("/storage/emulated/0")
+      ||cwd.equals(sdPath()))
+       cwd="/storage";
+      else cwd=new File(cwd).getParent();
       out.println("250 OK");break;
      case "PASV":
       if(pasv!=null)pasv.close();
@@ -154,11 +188,17 @@ public class FtpTool {
       Socket d=pasv.accept();
       PrintWriter dw=new PrintWriter(
       d.getOutputStream(),true);
-      File[] fs=new File(cwd).listFiles();
-      if(fs!=null)for(File x:fs){
-       if(x.getName().startsWith("."))
-        continue;
-       dw.println(listLine(x));
+      if(cwd.equals("/storage")){
+       dw.println(fakeDir("device"));
+       if(sdPath()!=null)
+        dw.println(fakeDir("sdcard"));
+      }else{
+       File[] fs=new File(cwd).listFiles();
+       if(fs!=null)for(File x:fs){
+        if(x.getName().startsWith("."))
+         continue;
+        dw.println(listLine(x));
+       }
       }
       dw.close();d.close();
       out.println("226 Done");break;
@@ -200,8 +240,20 @@ public class FtpTool {
   }catch(Exception e){}
  }
  String rel(String c){
-  String r=c.replace("/storage","");
-  return r.isEmpty()?"/":r;
+  if(c.equals("/storage"))return "/";
+  if(c.equals("/storage/emulated/0"))
+   return "/device";
+  String sd=sdPath();
+  if(sd!=null&&c.equals(sd))
+   return "/sdcard";
+  String r=c.replace(
+  "/storage/emulated/0","/device");
+  if(sd!=null)r=r.replace(sd,"/sdcard");
+  return r;
+ }
+ String fakeDir(String n){
+  return "drwxr-xr-x 1 owner group 0 "
+  +"Jan 01 00:00 "+n;
  }
  String listLine(File f){
   String dt=new SimpleDateFormat(
