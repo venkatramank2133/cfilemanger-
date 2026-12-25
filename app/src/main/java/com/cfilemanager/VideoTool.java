@@ -12,9 +12,11 @@ import java.io.File;
 public class VideoTool {
     static VideoView vv;
     static String path = "";
+    static long cutStart = -1, cutEnd = -1;
 
     public static void play(MainActivity a, String p) {
         path = p;
+        cutStart = -1; cutEnd = -1;
         if (a.player != null && a.player.isPlaying())
             a.player.pause();
         a.setRequestedOrientation(
@@ -64,6 +66,24 @@ public class VideoTool {
         bar.addView(btn(a, "10s⏩", 10000));
         bar.addView(btn(a, "1m⏩", 60000));
         bar.addView(btn(a, "5m⏩", 300000));
+        Button cs = new Button(a);
+        cs.setText("✂️S");
+        cs.setOnClickListener(v -> {
+            cutStart = vv.getCurrentPosition();
+            a.toast("✂️ Start: " + time(cutStart));
+        });
+        bar.addView(cs);
+        Button ce = new Button(a);
+        ce.setText("✂️E");
+        ce.setOnClickListener(v -> {
+            cutEnd = vv.getCurrentPosition();
+            a.toast("✂️ End: " + time(cutEnd));
+        });
+        bar.addView(ce);
+        Button save = new Button(a);
+        save.setText("💾");
+        save.setOnClickListener(v -> saveCut(a));
+        bar.addView(save);
         root.addView(bar, new FrameLayout.LayoutParams(
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -101,6 +121,107 @@ public class VideoTool {
         show.run();
         a.setContentView(root);
         vv.start();
+    }
+
+    static String time(long ms) {
+        long s = ms / 1000;
+        return (s / 60) + ":" +
+            String.format("%02d", s % 60);
+    }
+
+    static void saveCut(MainActivity a) {
+        if (cutStart < 0 || cutEnd <= cutStart) {
+            a.toast("முதல்ல ✂️S அப்புறம் ✂️E மேதாவி 😁");
+            return;
+        }
+        a.toast("✂️ Cutting... கொஞ்சம் wait பாய்");
+        new Thread(() -> {
+            String msg;
+            try {
+                msg = "✅ Save ஆயிடுச்சு: "
+                    + cutFile().getName();
+            } catch (Exception e) {
+                msg = "Cut ஆகல மேதாவி 😢 " + e;
+            }
+            String m = msg;
+            a.runOnUiThread(() -> a.toast(m));
+        }).start();
+    }
+
+    static File cutFile() throws Exception {
+        File src = new File(path);
+        String name = src.getName();
+        int dot = name.lastIndexOf('.');
+        if (dot > 0) name = name.substring(0, dot);
+        File dst = new File(src.getParent(),
+            name + "_cut.mp4");
+        if (dst.exists())
+            dst = new File(src.getParent(),
+                name + "_cut_" +
+                System.currentTimeMillis() + ".mp4");
+
+        android.media.MediaExtractor ex =
+            new android.media.MediaExtractor();
+        ex.setDataSource(path);
+        android.media.MediaMuxer mux =
+            new android.media.MediaMuxer(
+            dst.getPath(),
+            android.media.MediaMuxer
+            .OutputFormat.MUXER_OUTPUT_MPEG_4);
+        int[] map = new int[ex.getTrackCount()];
+        int bufSize = 1024 * 1024;
+        for (int i = 0; i < ex.getTrackCount(); i++) {
+            android.media.MediaFormat f =
+                ex.getTrackFormat(i);
+            String mime = f.getString(
+                android.media.MediaFormat.KEY_MIME);
+            if (mime == null ||
+                (!mime.startsWith("video/") &&
+                 !mime.startsWith("audio/"))) {
+                map[i] = -1; continue;
+            }
+            ex.selectTrack(i);
+            map[i] = mux.addTrack(f);
+            if (f.containsKey(android.media
+                .MediaFormat.KEY_MAX_INPUT_SIZE))
+                bufSize = Math.max(bufSize,
+                    f.getInteger(android.media
+                    .MediaFormat.KEY_MAX_INPUT_SIZE));
+        }
+        long startUs = cutStart * 1000;
+        long endUs = cutEnd * 1000;
+        ex.seekTo(startUs,
+            android.media.MediaExtractor
+            .SEEK_TO_PREVIOUS_SYNC);
+        mux.start();
+        java.nio.ByteBuffer buf =
+            java.nio.ByteBuffer.allocate(bufSize);
+        android.media.MediaCodec.BufferInfo info =
+            new android.media.MediaCodec.BufferInfo();
+        long base = -1;
+        while (true) {
+            int track = ex.getSampleTrackIndex();
+            if (track < 0) break;
+            long pts = ex.getSampleTime();
+            if (pts > endUs) break;
+            info.size = ex.readSampleData(buf, 0);
+            if (info.size < 0) break;
+            if (map[track] >= 0) {
+                if (base < 0) base = pts;
+                info.offset = 0;
+                info.presentationTimeUs = pts - base;
+                info.flags = (ex.getSampleFlags() &
+                    android.media.MediaExtractor
+                    .SAMPLE_FLAG_SYNC) != 0
+                    ? android.media.MediaCodec
+                    .BUFFER_FLAG_KEY_FRAME : 0;
+                mux.writeSampleData(
+                    map[track], buf, info);
+            }
+            ex.advance();
+        }
+        mux.stop(); mux.release(); ex.release();
+        return dst;
     }
 
     static Button btn(MainActivity a, String t, int ms) {
