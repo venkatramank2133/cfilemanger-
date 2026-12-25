@@ -34,7 +34,6 @@ public class MainActivity extends Activity {
 
     void home() {
         current = "/storage/emulated/0";
-        ScrollView sv = new ScrollView(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setPadding(30, 30, 30, 30);
@@ -54,16 +53,17 @@ public class MainActivity extends Activity {
             {"📦", "Apps"}, {"📱", "Main storage"},
             {"💾", "Memory card"}, {"🌐", "Network"},
             {"🎙️", "Recorder"}, {"📷", "Camera"},
-            {"🆕", "New files"}, {"🗑️", "Recycle Bin"}
+            {"🆕", "New files"}, {"🗑️", "Recycle Bin"},
+            {"💿", "Shared storage"}, {"🪞", "Mirror"}
         };
         for (int i = 0; i < tiles.length; i += 2) {
             LinearLayout row = new LinearLayout(this);
             row.addView(tile(tiles[i]),
-                new LinearLayout.LayoutParams(0, 260, 1));
+                new LinearLayout.LayoutParams(0, -1, 1));
             if (i + 1 < tiles.length)
                 row.addView(tile(tiles[i + 1]),
-                    new LinearLayout.LayoutParams(0, 260, 1));
-                        root.addView(row,
+                    new LinearLayout.LayoutParams(0, -1, 1));
+            root.addView(row,
                 new LinearLayout.LayoutParams(-1, 0, 1));
         }
         Button mic = new Button(this);
@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         mic.setTextSize(24);
         mic.setOnClickListener(v -> VoiceTool.listen(this));
         root.addView(mic);
-          setContentView(root);
+        setContentView(root);
     }
 
     Button tile(String[] t) {
@@ -91,6 +91,9 @@ public class MainActivity extends Activity {
         else if (name.equals("Network")) FtpTool.open(this);
         else if (name.equals("Recorder")) RecorderTool.open(this);
         else if (name.equals("Camera")) CameraTool.open(this);
+        else if (name.equals("Shared storage"))
+            FolderTool.open(this, "/storage");
+        else if (name.equals("Mirror")) MirrorTool.open(this);
         else if (name.equals("New files")
                 || name.equals("Recycle Bin"))
             toast(name + " வரும் 😁");
@@ -126,7 +129,6 @@ public class MainActivity extends Activity {
             || n.endsWith(".log") || n.endsWith(".csv");
     }
 
-    
     String iconFor(File f) {
         if (f.isDirectory()) return "📁";
         String n = f.getName().toLowerCase();
@@ -151,7 +153,9 @@ public class MainActivity extends Activity {
         else if (low.endsWith(".pdf")) PdfTool.open(this, path);
         else if (isText(low)) TextTool.open(this, path);
         else if (low.endsWith(".apk")) ApkTool.install(this, path);
-        else if (low.endsWith(".zip")) toast("🗜️ " + name);
+        else if (low.endsWith(".zip")
+                || low.endsWith(".jar"))
+            ArchiveTool.open(this, path);
         else toast(name);
     }
 
