@@ -2,11 +2,13 @@ package com.cfilemanager;
 import android.app.AlertDialog;
 import android.view.View;
 import android.widget.*;
-import java.io.File;
+import java.io.*;
 import java.util.*;
 
 public class SelectTool {
     static LinkedHashSet<File> sel = new LinkedHashSet<>();
+    static List<File> clipFiles = new ArrayList<>();
+    static boolean clipCut = false;
     static boolean active = false;
     static LinearLayout bar;
     static TextView count;
@@ -48,11 +50,13 @@ public class SelectTool {
         count.setTextSize(16);
         root.addView(count);
         LinearLayout row = new LinearLayout(a);
-        String[] names = {"📋 Copy", "✂️ Move",
+        String[] names = {"☑️ All", "📋 Copy", "✂️ Move",
             "✏️ Rename", "🗑️ Delete", "⋮ More"};
         for (int i = 0; i < names.length; i++) {
             Button b = new Button(a);
             b.setText(names[i]);
+            b.setAllCaps(false);
+            b.setTextSize(12);
             final int w = i;
             b.setOnClickListener(v ->
                 act(a, w, refresh));
@@ -67,8 +71,24 @@ public class SelectTool {
 
     static void act(MainActivity a, int w,
             Runnable refresh) {
+        if (w == 0) {
+            sel.addAll(FolderTool.files);
+            update();
+            refresh.run();
+            return;
+        }
         if (sel.isEmpty()) { a.toast("Select பண்ணுங்க 😁"); return; }
-        if (w == 3) {
+        if (w == 1 || w == 2) {
+            clipFiles = new ArrayList<>(sel);
+            clipCut = w == 2;
+            a.clipPath = clipFiles.get(0).getPath();
+            a.clipCut = clipCut;
+            stop();
+            refresh.run();
+            a.toast((clipCut ? "✂️ Move " : "📋 Copy ")
+                + clipFiles.size()
+                + " - folder போய் Paste அழுத்துங்க மேதாவி");
+        } else if (w == 4) {
             new AlertDialog.Builder(a)
                 .setTitle("🗑️ Delete " + sel.size() + "?")
                 .setPositiveButton("Delete", (d, x) -> {
@@ -77,9 +97,9 @@ public class SelectTool {
                     refresh.run();
                 })
                 .setNegativeButton("Cancel", null).show();
-        } else if (w == 2) {
+        } else if (w == 3) {
             batchRename(a, refresh);
-        } else if (w == 4) {
+        } else if (w == 5) {
             String[] opts = {"📤 Share", "❌ Cancel select"};
             new AlertDialog.Builder(a)
                 .setItems(opts, (d, x) -> {
@@ -90,8 +110,55 @@ public class SelectTool {
                         a.toast("Multi share வரும் 😁");
                     else { stop(); refresh.run(); }
                 }).show();
+        }
+    }
+
+    static void paste(MainActivity a) {
+        if (clipFiles.isEmpty()) {
+            CopyPasteTool.paste(a);
+            return;
+        }
+        List<File> list = new ArrayList<>(clipFiles);
+        boolean cut = clipCut;
+        String dest = a.current;
+        clipFiles.clear();
+        a.clipPath = null;
+        new Thread(() -> {
+            int ok = 0;
+            for (File f : list) {
+                File to = new File(dest, f.getName());
+                if (to.getPath().equals(f.getPath()))
+                    to = new File(dest, "copy_" + f.getName());
+                try {
+                    copyRec(f, to);
+                    if (cut) FolderTool.delete(f);
+                    ok++;
+                } catch (Exception e) {}
+            }
+            int done = ok;
+            a.runOnUiThread(() -> {
+                a.toast("✅ Paste ஆச்சு " + done + " மேதாவி");
+                FolderTool.open(a, dest);
+            });
+        }).start();
+    }
+
+    static void copyRec(File from, File to)
+            throws Exception {
+        if (from.isDirectory()) {
+            to.mkdirs();
+            File[] fs = from.listFiles();
+            if (fs != null) for (File c : fs)
+                copyRec(c, new File(to, c.getName()));
         } else {
-            a.toast("Copy/Move அடுத்த step 😁");
+            InputStream in = new FileInputStream(from);
+            OutputStream out = new FileOutputStream(to);
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0)
+                out.write(buf, 0, n);
+            in.close();
+            out.close();
         }
     }
 
