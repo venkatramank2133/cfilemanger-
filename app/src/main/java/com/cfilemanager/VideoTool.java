@@ -68,7 +68,37 @@ public class VideoTool {
             FrameLayout.LayoutParams.MATCH_PARENT,
             FrameLayout.LayoutParams.WRAP_CONTENT,
             Gravity.BOTTOM));
-
+        android.os.Handler h =
+            new android.os.Handler(
+            android.os.Looper.getMainLooper());
+        Runnable hide = () -> {
+            top.setVisibility(
+                android.view.View.GONE);
+            bar.setVisibility(
+                android.view.View.GONE);
+        };
+        Runnable show = () -> {
+            top.setVisibility(
+                android.view.View.VISIBLE);
+            bar.setVisibility(
+                android.view.View.VISIBLE);
+            h.removeCallbacks(hide);
+            h.postDelayed(hide, 5000);
+        };
+        root.setOnTouchListener((v, e) -> {
+            if (e.getAction() ==
+                android.view.MotionEvent
+                .ACTION_DOWN)
+                show.run();
+            return false;
+        });
+        top.setOnTouchListener((v, e) -> {
+            show.run(); return false;
+        });
+        bar.setOnTouchListener((v, e) -> {
+            show.run(); return false;
+        });
+        show.run();
         a.setContentView(root);
         vv.start();
     }
