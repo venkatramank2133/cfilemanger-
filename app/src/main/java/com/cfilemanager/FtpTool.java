@@ -1,4 +1,4 @@
-package com.example.ftpshare;
+package com.cfilemanager;
 import android.app.*;
 import android.os.*;
 import android.widget.*;
@@ -8,34 +8,37 @@ import java.net.*;
 import java.text.*;
 import java.util.*;
 
-public class MainActivity
-extends Activity {
+public class FtpTool {
+ Activity act;
  TextView tv;
  boolean run=false;
  boolean hidden=false;
  ServerSocket server;
 
- protected void onCreate(
- Bundle b) {
-  super.onCreate(b);
+ static void open(Activity a){
+  new FtpTool(a);
+ }
+
+ FtpTool(Activity a){
+  act=a;
   LinearLayout l=
-  new LinearLayout(this);
+  new LinearLayout(act);
   l.setOrientation(1);
   l.setPadding(40,40,40,40);
-  tv=new TextView(this);
+  tv=new TextView(act);
   tv.setTextSize(18);
-  Button btn=new Button(this);
+  Button btn=new Button(act);
   btn.setText("START FTP");
   btn.setOnClickListener(v->{
    if(!run) startFtp();
   });
   l.addView(tv);
   l.addView(btn);
-  setContentView(l);
+  act.setContentView(l);
   tv.setText("FTP Share\n"
   +"Press START");
  } void ui(String s){
-  runOnUiThread(()->tv.setText(s));
+    act.runOnUiThread(()->tv.setText(s));
  }
 
  String ip(){
