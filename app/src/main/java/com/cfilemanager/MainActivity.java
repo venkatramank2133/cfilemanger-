@@ -53,7 +53,6 @@ public class MainActivity extends Activity {
             {"📦", "Apps"}, {"📱", "Main storage"},
             {"💾", "Memory card"}, {"🌐", "Network"},
             {"🎙️", "Recorder"}, {"📷", "Camera"},
-            {"🆕", "New files"}, {"🗑️", "Recycle Bin"},
             {"💿", "Shared storage"}, {"🪞", "Mirror"}
         };
         for (int i = 0; i < tiles.length; i += 2) {
