@@ -160,7 +160,52 @@ public class FtpTool {
                 public void onDiscoveryStopped(String t) {}
                 public void onStartDiscoveryFailed(String t, int e) {}
                 public void onStopDiscoveryFailed(String t,
-                                                      static Socket cs;
+                              public void onServiceLost(NsdServiceInfo i) {}
+                public void onServiceFound(NsdServiceInfo i) {
+                    if (i.getServiceName().equals(Build.MODEL)) return;
+                    nsd.resolveService(i, new NsdManager.ResolveListener() {
+                        public void onResolveFailed(NsdServiceInfo s, int e) {}
+                        public void onServiceResolved(NsdServiceInfo s) {
+                            a.runOnUiThread(() -> {
+                                String host = s.getHost().getHostAddress();
+                                if (found.contains(host)) return;
+                                found.add(host);
+                                Button b = new Button(a);
+                                b.setText("📱 " + s.getServiceName() + "\n" + host);
+                                b.setOnClickListener(v -> askPass(a, host, s.getPort()));
+                                list.addView(b);
+                            });
+                        }
+                    });
+                }
+            };
+            nsd.discoverServices("_cfile._tcp.",
+                NsdManager.PROTOCOL_DNS_SD, discListener);
+        } catch (Exception e) {}
+        Button manual = new Button(a);
+        manual.setText("⌨️ Manual IP connect");
+        manual.setOnClickListener(v -> {
+            EditText et = new EditText(a);
+            et.setHint("192.168.43.1");
+            new AlertDialog.Builder(a).setTitle("IP address").setView(et)
+                .setPositiveButton("Next", (d, w) ->
+                    askPass(a, et.getText().toString().trim(), 3900))
+                .setNegativeButton("Cancel", null).show();
+        });
+        list.addView(manual);
+    }
+
+    static void askPass(MainActivity a, String host, int port) {
+        EditText et = new EditText(a);
+        et.setHint("Password");
+        new AlertDialog.Builder(a).setTitle("🔑 " + host).setView(et)
+            .setPositiveButton("Connect", (d, w) -> new Thread(() ->
+                browse(a, host, port,
+                    et.getText().toString().trim(), "/")).start())
+            .setNegativeButton("Cancel", null).show();
+    }
+
+    static Socket cs;                                        static Socket cs;
     static BufferedReader cin;
     static PrintWriter cout;
 
