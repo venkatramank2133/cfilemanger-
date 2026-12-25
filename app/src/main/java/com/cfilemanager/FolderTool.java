@@ -35,14 +35,14 @@ public class FolderTool {
         title.setPadding(20, 15, 20, 15);
         top.addView(back);
         top.addView(title, new LinearLayout.LayoutParams(0, -2, 1));
-                Button paste = new Button(a);
+        Button paste = new Button(a);
         paste.setText("📋 Paste");
         paste.setVisibility(a.clipPath == null
             ? View.GONE : View.VISIBLE);
         paste.setOnClickListener(v -> CopyPasteTool.paste(a));
         a.pasteBtn = paste;
         top.addView(paste);
-            Button plus = new Button(a);
+        Button plus = new Button(a);
         plus.setText("➕");
         plus.setOnClickListener(
             v -> CopyPasteTool.create(a, path));
@@ -62,13 +62,13 @@ public class FolderTool {
                 : x.isDirectory() ? -1 : 1);
             a.runOnUiThread(() -> {
                 title.setText(new File(path).getName() + " (" + files.size() + ")\n" + used());
-              list.setAdapter(adapter(a));     
+                list.setAdapter(adapter(a));
             });
         }).start();
-                list.setOnItemClickListener((p, v, pos, id) -> {
+        list.setOnItemClickListener((p, v, pos, id) -> {
             if (SelectTool.active) {
                 SelectTool.toggle(files.get(pos));
-                 ((BaseAdapter) list.getAdapter())
+                ((BaseAdapter) list.getAdapter())
                     .notifyDataSetChanged();
             } else tap(a, files.get(pos));
         });
@@ -76,12 +76,13 @@ public class FolderTool {
             if (SelectTool.active) menu(a, files.get(pos), path);
             else {
                 SelectTool.start(files.get(pos));
-                              ((BaseAdapter) list.getAdapter())
+                ((BaseAdapter) list.getAdapter())
                     .notifyDataSetChanged();
             }
             return true;
         });
     }
+
     static BaseAdapter adapter(MainActivity a) {
         return new BaseAdapter() {
             public int getCount() { return files.size(); }
@@ -91,13 +92,16 @@ public class FolderTool {
                 File f = files.get(i);
                 LinearLayout row = new LinearLayout(a);
                 row.setPadding(20, 15, 20, 15);
-                                if (isImage(f) || isVideo(f)) {
+                if (isImage(f) || isVideo(f)
+                        || ext(f).equals("apk")) {
                     ImageView icon = new ImageView(a);
                     icon.setLayoutParams(
                         new LinearLayout.LayoutParams(110, 110));
                     icon.setScaleType(
                         ImageView.ScaleType.CENTER_CROP);
                     if (isImage(f)) thumb(a, f, icon);
+                    else if (ext(f).equals("apk"))
+                        apkIcon(a, f, icon);
                     else vthumb(a, f, icon);
                     row.addView(icon);
                 } else {
@@ -113,7 +117,7 @@ public class FolderTool {
                 mid.setOrientation(LinearLayout.VERTICAL);
                 mid.setPadding(25, 0, 0, 0);
                 TextView name = new TextView(a);
-                 name.setText((SelectTool.has(f) ? "✅ " : "")
+                name.setText((SelectTool.has(f) ? "✅ " : "")
                     + (i + 1) + ". " + f.getName());
                 name.setTextSize(16);
                 TextView sub = new TextView(a);
@@ -131,6 +135,28 @@ public class FolderTool {
             }
         };
     }
+
+    static void apkIcon(MainActivity a, File f,
+            ImageView icon) {
+        icon.setImageResource(
+            android.R.drawable.sym_def_app_icon);
+        new Thread(() -> {
+            try {
+                android.content.pm.PackageManager pm =
+                    a.getPackageManager();
+                android.content.pm.PackageInfo pi =
+                    pm.getPackageArchiveInfo(f.getPath(), 0);
+                if (pi == null) return;
+                pi.applicationInfo.sourceDir = f.getPath();
+                pi.applicationInfo.publicSourceDir =
+                    f.getPath();
+                android.graphics.drawable.Drawable d =
+                    pi.applicationInfo.loadIcon(pm);
+                a.runOnUiThread(() -> icon.setImageDrawable(d));
+            } catch (Exception e) {}
+        }).start();
+    }
+
     static void thumb(MainActivity a, File f, ImageView icon) {
         Bitmap b = cache.get(f.getPath());
         if (b != null) { icon.setImageBitmap(b); return; }
@@ -152,7 +178,8 @@ public class FolderTool {
         imgPos = images.indexOf(start);
         showImage(a);
     }
-        static void vthumb(MainActivity a, File f,
+
+    static void vthumb(MainActivity a, File f,
             ImageView icon) {
         Bitmap b = cache.get(f.getPath());
         if (b != null) { icon.setImageBitmap(b); return; }
@@ -172,8 +199,8 @@ public class FolderTool {
                 }
             } catch (Exception e) {}
         }).start();
-        }
-    
+    }
+
     static void showImage(MainActivity a) {
         LinearLayout root = new LinearLayout(a);
         root.setOrientation(LinearLayout.VERTICAL);
@@ -204,7 +231,7 @@ public class FolderTool {
 
     static void menu(MainActivity a, File f) { menu(a, f, f.getParent()); }
 
-        static void menu(MainActivity a, File f, String path) {
+    static void menu(MainActivity a, File f, String path) {
         String[] opts = {"📋 Copy", "✂️ Move", "✏️ Rename",
             "🗑️ Delete", "📤 Share", "🔖 Add Bookmark",
             "🏠 Add to Home screen", "🗜️ Compress",
@@ -261,7 +288,7 @@ public class FolderTool {
             .setMessage(msg)
             .setPositiveButton("OK", null).show();
     }
-    
+
     static void tap(MainActivity a, File f) {
         if (f.isDirectory()) open(a, f.getPath());
         else if (isImage(f)) {
@@ -274,8 +301,14 @@ public class FolderTool {
         else if (isText(f)) TextTool.open(a, f.getPath());
         else if (isAudio(f)) AudioTool.open(a, f.getPath(), f.getName());
         else if (isVideo(f)) a.playVideo(f.getPath());
+        else if (ext(f).equals("apk"))
+            ApkTool.install(a, f.getPath());
+        else if (ext(f).equals("zip")
+                || ext(f).equals("jar"))
+            ArchiveTool.open(a, f.getPath());
+        else if (ext(f).equals("pdf"))
+            PdfTool.open(a, f.getPath());
         else openOther(a, f);
-            
     }
 
     static String icon(File f) {
@@ -283,6 +316,13 @@ public class FolderTool {
         if (isImage(f)) return "🖼️";
         if (isAudio(f)) return "🎵";
         if (isVideo(f)) return "🎬";
+        String e = ext(f);
+        if (e.equals("apk")) return "📦";
+        if (e.equals("zip") || e.equals("rar")
+                || e.equals("7z")) return "🗜️";
+        if (e.equals("pdf")) return "📕";
+        if (e.equals("vcf")) return "👤";
+        if (isText(f)) return "📝";
         return "📄";
     }
 
@@ -339,10 +379,10 @@ public class FolderTool {
     static boolean isVideo(File f) {
         return Arrays.asList("mp4","mkv","avi","mov","webm","3gp").contains(ext(f));
     }
-        static boolean isText(File f) {
+
+    static boolean isText(File f) {
         return Arrays.asList("txt","md","log","json",
             "xml","html","css","js","java","csv")
             .contains(ext(f));
-        }
+    }
 }
-    
